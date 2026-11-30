@@ -13,7 +13,11 @@ local Config = require(Shared:WaitForChild("Config"))
 
 local log = Logger.new("Client")
 
-local controllers: { { name: string, start: () -> () } } = {}
+local HudController = require(script.controllers.HudController)
+
+local controllers: { { name: string, start: () -> () } } = {
+	HudController,
+}
 
 local function start()
 	local player = Players.LocalPlayer

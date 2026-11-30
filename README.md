@@ -36,6 +36,34 @@ Plugin de Studio: `%LOCALAPPDATA%\Roblox\Plugins\Rojo.rbxm`.
 
 A partir de ahí, cada archivo que guardes en `src/` se aplica al instante en Studio.
 
+## Prototipo jugable (v0.1.0)
+
+Loop: **minar → vender → mejorar mochila**.
+
+- Campo de 20 minerales: mantén **E** para minar (cada mineral reaparece a los 6 s).
+- **Pad verde (VENDER)**: vende todo el mineral a 5 $ cada uno.
+- **Pad azul (MEJORAR)**: sube la capacidad de la mochila (150 $, luego x2).
+- HUD con cash, mineral/capacidad, nivel y avisos.
+- Todo autoritativo en el servidor: el cliente solo pinta el estado.
+
+### Probar sin plugin (lo más rápido)
+
+Abre `build/game.rbxlx` con doble clic (o *File → Open* en Studio) y pulsa **Play**.
+Ese archivo es el juego completo compilado.
+
+### Probar con sync en vivo
+
+1. `Ctrl+Shift+B` → **Rojo: Serve**.
+2. En Studio: Plugins → Rojo → **Connect**.
+3. **Play**.
+
+## Siguientes pasos sugeridos
+
+1. **Persistencia**: guardar cash/nivel con DataStore + ProfileStore y sesión bloqueada.
+2. **Más contenido**: varias zonas con minerales de distinto valor, rebirths, tienda.
+3. **Feedback**: efectos al minar (partículas, sonido), animación de venta.
+4. **Balance**: curvas de precio/coste en `Config.Economy`.
+
 ## Estructura
 
 ```

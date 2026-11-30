@@ -19,6 +19,17 @@ export type Config = {
 		WalkSpeed: number,
 		JumpPower: number,
 	},
+	Economy: {
+		StartingCash: number,
+		StartingCapacity: number,
+		OreValue: number,
+		OreRespawnSeconds: number,
+		Upgrade: {
+			BaseCost: number,
+			CostMultiplier: number,
+			CapacityPerLevel: number,
+		},
+	},
 }
 
 local Config: Config = {
@@ -33,6 +44,17 @@ local Config: Config = {
 		RespawnDelay = 3,
 		WalkSpeed = 16,
 		JumpPower = 50,
+	},
+	Economy = {
+		StartingCash = 0,
+		StartingCapacity = 10,
+		OreValue = 5,
+		OreRespawnSeconds = 6,
+		Upgrade = {
+			BaseCost = 150,
+			CostMultiplier = 2,
+			CapacityPerLevel = 10,
+		},
 	},
 }
 
