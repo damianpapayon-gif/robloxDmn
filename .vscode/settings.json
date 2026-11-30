@@ -20,6 +20,9 @@
   "files.trimTrailingWhitespace": true,
   "files.insertFinalNewline": true,
   "selene.run": "onSave",
+  "terminal.integrated.env.windows": {
+    "PATH": "${env:PATH};${env:USERPROFILE}\\.rokit\\bin;${env:USERPROFILE}\\tools\\git\\cmd;${env:USERPROFILE}\\tools\\node"
+  },
   "search.exclude": {
     "**/Packages": true,
     "**/ServerPackages": true,
