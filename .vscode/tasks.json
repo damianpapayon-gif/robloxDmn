@@ -41,6 +41,12 @@
       "problemMatcher": []
     },
     {
+      "label": "Wally: Instalar dependencias",
+      "type": "shell",
+      "command": "wally install",
+      "problemMatcher": []
+    },
+    {
       "label": "Chequear todo",
       "type": "shell",
       "command": "powershell -ExecutionPolicy Bypass -File scripts/check.ps1",

@@ -30,6 +30,10 @@ export type Config = {
 			CapacityPerLevel: number,
 		},
 	},
+	Data: {
+		StoreName: string,
+		UseMockInStudio: boolean,
+	},
 }
 
 local Config: Config = {
@@ -55,6 +59,12 @@ local Config: Config = {
 			CostMultiplier = 2,
 			CapacityPerLevel = 10,
 		},
+	},
+	Data = {
+		StoreName = "PlayerData",
+		-- true: en Studio usa ProfileStore.Mock (no toca datos reales).
+		-- Ponlo en false y activa "Studio Access to API Services" para probar guardado real.
+		UseMockInStudio = true,
 	},
 }
 

@@ -12,12 +12,14 @@ local Logger = require(Shared:WaitForChild("Logger"))
 local Config = require(Shared:WaitForChild("Config"))
 
 local PlayerService = require(script.services.PlayerService)
+local DataService = require(script.services.DataService)
 local EconomyService = require(script.services.EconomyService)
 local WorldService = require(script.services.WorldService)
 
 local log = Logger.new("Server")
 
 local services: { { name: string, start: () -> () } } = {
+	DataService,
 	PlayerService,
 	EconomyService,
 	WorldService,

@@ -4,6 +4,7 @@
 
 local Config = require("../src/shared/Config")
 local Economy = require("../src/shared/Economy")
+local PlayerData = require("../src/shared/PlayerData")
 local Table = require("../src/shared/Table")
 
 local passed = 0
@@ -80,6 +81,34 @@ test("remainingSpace nunca es negativo", function()
 	assert(Economy.remainingSpace(5, 10) == 5)
 	assert(Economy.remainingSpace(10, 10) == 0)
 	assert(Economy.remainingSpace(15, 10) == 0)
+end)
+
+test("PlayerData.defaults crea una partida nueva válida", function()
+	local data = PlayerData.defaults()
+	assert(data.cash == Config.Economy.StartingCash)
+	assert(data.level == 1)
+	assert(data.totalMined == 0)
+	assert(data.totalSold == 0)
+end)
+
+test("PlayerData.sanitize corrige datos corruptos", function()
+	local data = PlayerData.sanitize({
+		cash = -50,
+		level = 0,
+		totalMined = "12",
+		totalSold = nil,
+	})
+	assert(data.cash == 0)
+	assert(data.level == 1)
+	assert(data.totalMined == 12)
+	assert(data.totalSold == 0)
+end)
+
+test("PlayerData.sanitize redondea decimales y NaN", function()
+	local data = PlayerData.sanitize({ cash = 10.9, level = 2.4, totalMined = 0 / 0 })
+	assert(data.cash == 10)
+	assert(data.level == 2)
+	assert(data.totalMined == 0)
 end)
 
 print(`\n{passed} pasaron, {failed} fallaron`)

@@ -1,5 +1,8 @@
 {
   "name": "Robloxdamian",
+  "globIgnorePaths": [
+    "ServerPackages/_Index/**/ProfileStoreTest.server.luau"
+  ],
   "tree": {
     "$className": "DataModel",
     "ReplicatedStorage": {
@@ -12,6 +15,9 @@
       "$className": "ServerScriptService",
       "Server": {
         "$path": "src/server"
+      },
+      "Packages": {
+        "$path": "ServerPackages"
       }
     },
     "StarterPlayer": {

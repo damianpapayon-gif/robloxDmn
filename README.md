@@ -45,6 +45,17 @@ Loop: **minar → vender → mejorar mochila**.
 - **Pad azul (MEJORAR)**: sube la capacidad de la mochila (150 $, luego x2).
 - HUD con cash, mineral/capacidad, nivel y avisos.
 - Todo autoritativo en el servidor: el cliente solo pinta el estado.
+- **Datos persistentes** con ProfileStore: cash, nivel y estadísticas se guardan
+  automáticamente (sesión bloqueada, reintentos y guardado al salir).
+
+### Persistencia: Studio vs juego publicado
+
+- En Studio se usa `ProfileStore.Mock` (`Config.Data.UseMockInStudio = true`): los datos
+  viven en memoria del servidor y se pierden al parar el playtest, pero cash/nivel se
+  mantienen si sales y vuelves a entrar sin cerrar el servidor.
+- Para probar guardado real en Studio: activa **Game Settings → Security → Enable Studio
+  Access to API Services** y pon `UseMockInStudio = false`.
+- En el juego publicado siempre usa el DataStore real.
 
 ### Probar sin plugin (lo más rápido)
 
@@ -59,27 +70,29 @@ Ese archivo es el juego completo compilado.
 
 ## Siguientes pasos sugeridos
 
-1. **Persistencia**: guardar cash/nivel con DataStore + ProfileStore y sesión bloqueada.
-2. **Más contenido**: varias zonas con minerales de distinto valor, rebirths, tienda.
-3. **Feedback**: efectos al minar (partículas, sonido), animación de venta.
-4. **Balance**: curvas de precio/coste en `Config.Economy`.
+1. **Más contenido**: varias zonas con minerales de distinto valor, rebirths, tienda.
+2. **Feedback**: efectos al minar (partículas, sonido), animación de venta.
+3. **Balance**: curvas de precio/coste en `Config.Economy`.
+4. **Analytics**: registrar sesiones/ingresos con algodev o GameAnalytics.
 
 ## Estructura
 
 ```
 src/
-  shared/            Código común (Config, Logger, utilidades puras)
-  server/            Scripts del servidor (init.server.luau + services/)
-  client/            Scripts del cliente (init.client.luau + controllers/)
+  shared/            Config · Economy · PlayerData · Remotes · Types (puros)
+  server/            init.server.luau + services/ (Data, Player, Economy, World)
+  client/            init.client.luau + controllers/ (Hud)
 tests/               Tests con Lune (lógica pura)
 scripts/check.ps1    Chequeo completo: formato, lint, tipos, build y tests
 default.project.json Mapa carpeta -> jerarquía de Roblox
 rokit.toml           Versiones fijadas del toolchain
+wally.toml           Dependencias (ProfileStore en ServerPackages/)
 ```
 
 ## Comandos
 
 ```powershell
+wally install         # instalar/actualizar dependencias
 rojo serve            # sincronizar con Studio
 rojo build -o build/game.rbxlx
 rojo sourcemap -o sourcemap.json
