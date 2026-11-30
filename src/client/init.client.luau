@@ -1,0 +1,28 @@
+--!strict
+-- Punto de entrada del cliente (StarterPlayerScripts).
+--
+-- Patrón: cada controlador vive en src/client/controllers/<Nombre>.luau,
+-- expone un campo `name` y una función `start()`. Se registran aquí.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Logger = require(Shared:WaitForChild("Logger"))
+local Config = require(Shared:WaitForChild("Config"))
+
+local log = Logger.new("Client")
+
+local controllers: { { name: string, start: () -> () } } = {}
+
+local function start()
+	local player = Players.LocalPlayer
+	log:info(`Cliente listo para {player.Name} ({Config.Game.Name} v{Config.Game.Version})`)
+
+	for _, controller in controllers do
+		controller.start()
+		log:debug(`Controlador iniciado: {controller.name}`)
+	end
+end
+
+start()

@@ -1,0 +1,21 @@
+# Salidas de build (no versionar)
+/build/*
+!/build/.gitkeep
+*.rbxl
+*.rbxlx
+
+# Wally
+/Packages/
+/ServerPackages/
+/DevPackages/
+
+# Herramientas / caché
+sourcemap.json
+.luau-types/
+*.log
+node_modules/
+.DS_Store
+Thumbs.db
+
+# VS Code local (ajustes personales del equipo)
+.vscode/*.local.json

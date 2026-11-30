@@ -1,0 +1,51 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Rojo: Serve (sync con Studio)",
+      "type": "shell",
+      "command": "rojo serve default.project.json",
+      "isBackground": true,
+      "problemMatcher": [],
+      "presentation": { "reveal": "always", "panel": "dedicated" }
+    },
+    {
+      "label": "Rojo: Build .rbxlx",
+      "type": "shell",
+      "command": "rojo build default.project.json -o build/game.rbxlx",
+      "problemMatcher": []
+    },
+    {
+      "label": "Rojo: Sourcemap",
+      "type": "shell",
+      "command": "rojo sourcemap default.project.json -o sourcemap.json",
+      "problemMatcher": []
+    },
+    {
+      "label": "Calidad: Formatear (StyLua)",
+      "type": "shell",
+      "command": "stylua src tests",
+      "problemMatcher": []
+    },
+    {
+      "label": "Calidad: Analizar (Selene)",
+      "type": "shell",
+      "command": "selene src",
+      "problemMatcher": []
+    },
+    {
+      "label": "Tests (Lune)",
+      "type": "shell",
+      "command": "lune run tests/run",
+      "group": { "kind": "test", "isDefault": true },
+      "problemMatcher": []
+    },
+    {
+      "label": "Chequear todo",
+      "type": "shell",
+      "command": "powershell -ExecutionPolicy Bypass -File scripts/check.ps1",
+      "group": { "kind": "build", "isDefault": true },
+      "problemMatcher": []
+    }
+  ]
+}

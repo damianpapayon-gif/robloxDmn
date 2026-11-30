@@ -1,0 +1,8 @@
+std = "roblox"
+
+exclude = ["Packages/**", "ServerPackages/**", "DevPackages/**"]
+
+[rules]
+multiple_statements = "allow"
+unscoped_variables = "warn"
+global_usage = "warn"
