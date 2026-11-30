@@ -112,8 +112,16 @@ powershell -File scripts/check.ps1   # todo lo anterior de golpe
 - Módulos compartidos: sin `game:GetService` para poder testearlos con Lune.
 - Antes de commitear: `scripts/check.ps1` en verde.
 
-## Nota sobre OneDrive
+## Ubicación del proyecto
 
-La carpeta está dentro de OneDrive. Funciona, pero la sincronización puede bloquear archivos
-mientras Rojo escribe y ensuciar el historial de Git. Si notas bloqueos, mueve el proyecto a
-`C:\dev\Robloxdamian` (fuera de OneDrive) y sigue usando VS Code igual.
+Vive en `C:\dev\Robloxdamian` (fuera de OneDrive) para evitar bloqueos de sincronización
+mientras Wally y Rojo escriben archivos. En el escritorio hay un acceso directo
+`Robloxdamian`.
+
+El historial está en Git local. Para tener copia de seguridad remota, crea un repo privado
+en GitHub y añádelo como remoto:
+
+```powershell
+git remote add origin https://github.com/TU_USUARIO/robloxdamian.git
+git push -u origin main
+```
