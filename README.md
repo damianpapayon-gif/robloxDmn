@@ -32,21 +32,22 @@ Plugin de Studio: `%LOCALAPPDATA%\Roblox\Plugins\Rojo.rbxm`.
 3. En VS Code, ejecuta la tarea **Rojo: Serve (sync con Studio)** (`Ctrl+Shift+B` o
    *Terminal → Run Task*).
 4. En Studio: pestaña **Plugins** → **Rojo** → **Connect** (`localhost:34872`).
-5. Pulsa **Play** en Studio. Verás en la consola `[Server][Info] Iniciando Robloxdamian v0.5.0`.
+5. Pulsa **Play** en Studio. Verás en la consola `[Server][Info] Iniciando Robloxdamian v0.6.0`.
 
 A partir de ahí, cada archivo que guardes en `src/` se aplica al instante en Studio.
 
-## Prototipo jugable (v0.5.0)
+## Prototipo jugable (v0.6.0)
 
 Loop: **minar → vender → mejorar en la tienda → equipar mascotas → desbloquear zonas → renacer**.
 
-- 4 zonas con minerales de distinto valor: 5 $, 15 $, 40 $ y 120 $ por unidad.
+- 6 zonas con minerales de distinto valor: 5 $, 15 $, 40 $, 120 $, 400 $ y 1.200 $ por unidad.
 - Cada zona tiene 20 minerales: mantén **E** para minar (reaparecen a los 6 s).
 - **Pad verde (VENDER)**: vende todo el mineral; cada zona paga su valor y se aplica
   el multiplicador de rebirth.
 - **Pad azul (TIENDA)**: abre la tienda de mejoras (también con la tecla **B** o el
   botón de abajo a la derecha).
 - **Pad rosa (MASCOTAS)**: abre el panel de mascotas (también con la tecla **M**).
+- **Pad dorado (LOGROS)**: abre el panel de logros (también con la tecla **L**).
 - **Pad morado (REBIRTH)**: reinicia cash y mochila a cambio de +0.5x de venta
   permanente. Las zonas desbloqueadas y las mascotas se conservan.
 - **Portales**: teletransportan a cada zona; si está bloqueada, la compran con cash.
@@ -54,9 +55,9 @@ Loop: **minar → vender → mejorar en la tienda → equipar mascotas → desbl
 - **Efectos**: chispas al minar/vender/mejorar, "+cash" flotante, sonidos y aviso de
   rebirth (se puede apagar en `Config.Fx`).
 - Todo autoritativo en el servidor: el cliente solo pinta el estado.
-- **Datos persistentes** con ProfileStore: cash, nivel, rebirths, mejoras, zonas
-  desbloqueadas y estadísticas se guardan automáticamente (sesión bloqueada, reintentos
-  y guardado al salir).
+- **Datos persistentes** con ProfileStore: cash, nivel, rebirths, mejoras, mascotas,
+  logros, zonas desbloqueadas y estadísticas se guardan automáticamente (sesión
+  bloqueada, reintentos y guardado al salir).
 
 ### Tienda de mejoras
 
@@ -86,6 +87,23 @@ llevar una equipada a la vez; el multiplicador se combina con el de rebirth.
 - Al comprar la primera mascota se equipa automáticamente.
 - En el panel puedes **equipar**, **quitar** o comprar otra; el servidor valida todo.
 - Las mascotas compradas y la equipada se guardan en el perfil.
+
+### Logros
+
+Se completan automáticamente, pagan su recompensa en cash y quedan guardados en el
+perfil. Se consultan con el **pad dorado (LOGROS)** o la tecla **L**.
+
+| Logro | Requisito | Recompensa |
+| --- | --- | --- |
+| Primer golpe | Mina 1 mineral | 100 $ |
+| Minero | Mina 100 minerales | 2.000 $ |
+| Vendedor | Vende 1.000 minerales | 10.000 $ |
+| Empresario | Gana 100.000 $ vendiendo | 20.000 $ |
+| Explorador | Desbloquea 3 zonas | 5.000 $ |
+| Renacido | Haz tu primer rebirth | 25.000 $ |
+| Coleccionista | Consigue 3 mascotas | 50.000 $ |
+
+El panel muestra el progreso actual y marca en verde los completados.
 
 ### Efectos y sonido
 
@@ -120,7 +138,7 @@ Ese archivo es el juego completo compilado.
 
 ## Siguientes pasos sugeridos
 
-1. **Más contenido**: nuevas zonas, minerales raros, misiones y logros.
+1. **Eventos y misiones diarias**: recompensas por volver cada día.
 2. **Mascotas**: huevos, rarezas al azar y fusión de mascotas repetidas.
 3. **Balance**: curvas de precio/coste en `Config.Economy`, `Config.Shop`, `Config.Pets` y `Config.Rebirth`.
 4. **Analytics**: registrar sesiones/ingresos con algodev o GameAnalytics.
@@ -129,9 +147,9 @@ Ese archivo es el juego completo compilado.
 
 ```
 src/
-  shared/            Config · Economy · Pets · PlayerData · Remotes · Types (puros)
+  shared/            Config · Economy · Pets · Achievements · PlayerData · Remotes · Types
   server/            init.server.luau + services/ (Fx, Data, Player, Economy, World)
-  client/            init.client.luau + controllers/ (Hud, Shop, Pet)
+  client/            init.client.luau + controllers/ (Hud, Shop, Pet, Achievement)
 tests/               Tests con Lune (lógica pura)
 scripts/check.ps1    Chequeo completo: formato, lint, tipos, build y tests
 default.project.json Mapa carpeta -> jerarquía de Roblox

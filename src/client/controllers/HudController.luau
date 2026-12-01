@@ -105,7 +105,8 @@ function HudController.start()
 	hint.Size = UDim2.fromOffset(680, 38)
 	hint.BackgroundTransparency = 1
 	hint.Font = Enum.Font.GothamMedium
-	hint.Text = "E: minar · Verde: vender · Azul/B: tienda · M: mascotas\nMorado: rebirth · Portales: zonas"
+	hint.Text =
+		"E: minar · Verde: vender · Azul/B: tienda · M: mascotas · L: logros\nMorado: rebirth · Portales: zonas"
 	hint.TextColor3 = Color3.fromRGB(235, 235, 235)
 	hint.TextSize = 15
 	hint.TextStrokeTransparency = 0.6

@@ -30,6 +30,8 @@ local ZONE_COLORS = {
 	Color3.fromRGB(150, 110, 80),
 	Color3.fromRGB(200, 90, 50),
 	Color3.fromRGB(90, 200, 220),
+	Color3.fromRGB(110, 70, 160),
+	Color3.fromRGB(180, 230, 255),
 }
 
 local function zoneCenter(zoneIndex: number): Vector3
@@ -224,6 +226,19 @@ local function buildPlaza(parent: Instance)
 		"Abrir mascotas",
 		function(player)
 			EconomyService.openPets(player)
+		end
+	)
+
+	createPad(
+		parent,
+		"AchievementsPad",
+		Vector3.new(18, 0.5, 24),
+		Vector3.new(7, 1, 7),
+		Color3.fromRGB(250, 200, 60),
+		"LOGROS",
+		"Abrir logros",
+		function(player)
+			EconomyService.openAchievements(player)
 		end
 	)
 

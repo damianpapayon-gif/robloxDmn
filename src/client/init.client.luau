@@ -16,11 +16,13 @@ local log = Logger.new("Client")
 local HudController = require(script.controllers.HudController)
 local ShopController = require(script.controllers.ShopController)
 local PetController = require(script.controllers.PetController)
+local AchievementController = require(script.controllers.AchievementController)
 
 local controllers: { { name: string, start: () -> () } } = {
 	HudController,
 	ShopController,
 	PetController,
+	AchievementController,
 }
 
 local function start()

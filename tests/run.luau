@@ -2,6 +2,7 @@
 -- Runner de tests fuera de Roblox con Lune.
 -- Ejecutar:  lune run tests/run
 
+local Achievements = require("../src/shared/Achievements")
 local Config = require("../src/shared/Config")
 local Economy = require("../src/shared/Economy")
 local Pets = require("../src/shared/Pets")
@@ -142,6 +143,87 @@ test("Pets.isOwned busca en la lista", function()
 	assert(not Pets.isOwned("phoenix", { "dog" }))
 end)
 
+test("Config define logros válidos", function()
+	assert(#Config.Achievements >= 3)
+
+	local validStats: { [string]: boolean } = {
+		totalMined = true,
+		totalSold = true,
+		totalEarned = true,
+		zones = true,
+		pets = true,
+		rebirths = true,
+	}
+
+	local seen: { [string]: boolean } = {}
+	for _, def in Config.Achievements do
+		assert(type(def.Id) == "string" and #def.Id > 0)
+		assert(not seen[def.Id], `logro repetido: {def.Id}`)
+		seen[def.Id] = true
+		assert(type(def.Name) == "string" and #def.Name > 0)
+		assert(type(def.Description) == "string" and #def.Description > 0)
+		assert(def.Goal > 0)
+		assert(def.Reward > 0)
+		assert(validStats[def.Stat], `estadística desconocida: {def.Stat}`)
+	end
+end)
+
+test("Achievements.value lee cada estadística", function()
+	local stats = {
+		totalMined = 10,
+		totalSold = 20,
+		totalEarned = 30,
+		rebirths = 2,
+		ownedPets = { "dog" },
+		unlockedZones = { 1, 2, 3 },
+	}
+
+	assert(
+		Achievements.value({ Id = "a", Name = "", Description = "", Stat = "totalMined", Goal = 1, Reward = 1 }, stats)
+			== 10
+	)
+	assert(
+		Achievements.value({ Id = "a", Name = "", Description = "", Stat = "totalSold", Goal = 1, Reward = 1 }, stats)
+			== 20
+	)
+	assert(
+		Achievements.value({ Id = "a", Name = "", Description = "", Stat = "totalEarned", Goal = 1, Reward = 1 }, stats)
+			== 30
+	)
+	assert(
+		Achievements.value({ Id = "a", Name = "", Description = "", Stat = "rebirths", Goal = 1, Reward = 1 }, stats)
+			== 2
+	)
+	assert(
+		Achievements.value({ Id = "a", Name = "", Description = "", Stat = "zones", Goal = 1, Reward = 1 }, stats) == 3
+	)
+	assert(
+		Achievements.value({ Id = "a", Name = "", Description = "", Stat = "pets", Goal = 1, Reward = 1 }, stats) == 1
+	)
+end)
+
+test("Achievements.newlyCompleted filtra reclamados y pendientes", function()
+	local defs = {
+		{ Id = "a", Name = "A", Description = "A", Stat = "totalMined", Goal = 5, Reward = 1 },
+		{ Id = "b", Name = "B", Description = "B", Stat = "totalMined", Goal = 50, Reward = 1 },
+		{ Id = "c", Name = "C", Description = "C", Stat = "rebirths", Goal = 1, Reward = 1 },
+	}
+	local stats = {
+		totalMined = 10,
+		totalSold = 0,
+		totalEarned = 0,
+		rebirths = 0,
+		ownedPets = {},
+		unlockedZones = { 1 },
+	}
+
+	assert(#Achievements.newlyCompleted(defs, { "a" }, stats) == 0)
+
+	local pending = Achievements.newlyCompleted(defs, {}, stats)
+	assert(#pending == 1)
+	assert(pending[1].Id == "a")
+end)
+
 test("Config define efectos y sonidos", function()
 	assert(type(Config.Fx.Enabled) == "boolean")
 	for name, soundId in Config.Fx.Sounds do
@@ -203,6 +285,8 @@ test("PlayerData.defaults crea una partida nueva válida", function()
 	assert(data.autoMineLevel == 0)
 	assert(#data.ownedPets == 0)
 	assert(data.equippedPet == "")
+	assert(#data.achievements == 0)
+	assert(data.totalEarned == 0)
 	assert(data.unlockedZones[1] == 1)
 	assert(#data.unlockedZones == 1)
 	assert(data.totalMined == 0)
@@ -253,6 +337,19 @@ test("PlayerData.sanitize conserva la mascota equipada válida", function()
 		equippedPet = "dog",
 	}, #Config.Zones, { "dog", "cat" })
 	assert(data.equippedPet == "dog")
+end)
+
+test("PlayerData.sanitize filtra logros inválidos", function()
+	local data = PlayerData.sanitize({
+		achievements = { "a", "a", "z", 3 },
+	}, #Config.Zones, nil, { "a", "b" })
+	assert(#data.achievements == 1)
+	assert(data.achievements[1] == "a")
+end)
+
+test("PlayerData.sanitize limpia totalEarned", function()
+	local data = PlayerData.sanitize({ totalEarned = -5 }, #Config.Zones)
+	assert(data.totalEarned == 0)
 end)
 
 test("PlayerData.sanitize limpia zonas inválidas", function()

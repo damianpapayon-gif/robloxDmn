@@ -7,6 +7,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Achievements = require(Shared:WaitForChild("Achievements"))
 local Config = require(Shared:WaitForChild("Config"))
 local Economy = require(Shared:WaitForChild("Economy"))
 local Logger = require(Shared:WaitForChild("Logger"))
@@ -33,6 +34,7 @@ local characterConnections: { [Player]: RBXScriptConnection } = {}
 local stateChanged: RemoteEvent? = nil
 local openShopEvent: RemoteEvent? = nil
 local openPetsEvent: RemoteEvent? = nil
+local openAchievementsEvent: RemoteEvent? = nil
 
 local function totalOre(player: Player): number
 	local zones = oreByZone[player]
@@ -69,6 +71,11 @@ local function pushState(player: Player, message: string?)
 		petMultiplier = petMultiplier,
 		equippedPet = data.equippedPet,
 		ownedPets = data.ownedPets,
+		totalMined = data.totalMined,
+		totalSold = data.totalSold,
+		totalEarned = data.totalEarned,
+		unlockedZones = data.unlockedZones,
+		achievements = data.achievements,
 		multiplier = Economy.rebirthMultiplier(data.rebirths, Config.Rebirth) * petMultiplier,
 		message = message,
 	}
@@ -122,6 +129,45 @@ local function soundAtPlayer(player: Player, soundId: string, volume: number)
 	end
 end
 
+local function statsFor(data: PlayerData.PlayerData): Achievements.Stats
+	return {
+		totalMined = data.totalMined,
+		totalSold = data.totalSold,
+		totalEarned = data.totalEarned,
+		rebirths = data.rebirths,
+		ownedPets = data.ownedPets,
+		unlockedZones = data.unlockedZones,
+	}
+end
+
+--- Reclama automáticamente los logros completados y paga su recompensa.
+local function checkAchievements(player: Player)
+	local data = DataService.getData(player)
+	if not data then
+		return
+	end
+
+	local pending = Achievements.newlyCompleted(Config.Achievements, data.achievements, statsFor(data))
+	if #pending == 0 then
+		return
+	end
+
+	local reward = 0
+	local names: { string } = {}
+	for _, def in pending do
+		reward += def.Reward
+		table.insert(data.achievements, def.Id)
+		table.insert(names, def.Name)
+	end
+	data.cash += reward
+
+	burstAtPlayer(player, Color3.fromRGB(255, 210, 90), 30)
+	soundAtPlayer(player, Config.Fx.Sounds.Sell, 0.7)
+
+	local label = table.concat(names, " · ")
+	pushState(player, `¡Logro {label}! +${reward}`)
+end
+
 --- Aplica la velocidad mejorada al personaje actual (si existe).
 function EconomyService.applyWalkSpeed(player: Player)
 	local data = DataService.getData(player)
@@ -161,6 +207,7 @@ local function addOreInternal(player: Player, zoneIndex: number, amount: number,
 	zones[zoneIndex] = (zones[zoneIndex] or 0) + added
 	data.totalMined += added
 	pushState(player, if quiet then nil else `+{added} mineral`)
+	checkAchievements(player)
 	return true
 end
 
@@ -200,6 +247,7 @@ function EconomyService.sell(player: Player): number
 	oreByZone[player] = {}
 	data.cash += earned
 	data.totalSold += sold
+	data.totalEarned += earned
 
 	if earned > 0 then
 		local position = characterPosition(player)
@@ -211,6 +259,7 @@ function EconomyService.sell(player: Player): number
 	end
 
 	pushState(player, `Vendiste {sold} mineral -> +${earned}`)
+	checkAchievements(player)
 	return earned
 end
 
@@ -306,6 +355,13 @@ function EconomyService.openPets(player: Player)
 	end
 end
 
+--- Abre el panel de logros en el cliente (lo llama el pad dorado).
+function EconomyService.openAchievements(player: Player)
+	if openAchievementsEvent then
+		openAchievementsEvent:FireClient(player)
+	end
+end
+
 --- Compra una mascota. Si no hay ninguna equipada, la equipa.
 function EconomyService.buyPet(player: Player, petId: string): (boolean, string)
 	local data = DataService.getData(player)
@@ -341,6 +397,7 @@ function EconomyService.buyPet(player: Player, petId: string): (boolean, string)
 		then `¡{pet.Name} comprado y equipado! x{pet.Multiplier} en ventas`
 		else `¡{pet.Name} comprado!`
 	pushState(player, message)
+	checkAchievements(player)
 	return true, message
 end
 
@@ -402,6 +459,7 @@ function EconomyService.enterZone(player: Player, zoneIndex: number): boolean
 	soundAtPlayer(player, Config.Fx.Sounds.Upgrade, 0.4)
 
 	pushState(player, `Zona {zone.Name} desbloqueada`)
+	checkAchievements(player)
 	return true
 end
 
@@ -436,6 +494,7 @@ function EconomyService.rebirth(player: Player): boolean
 	end
 
 	pushState(player, `¡Rebirth {data.rebirths}! Multiplicador x{multiplier}`)
+	checkAchievements(player)
 	return true
 end
 
@@ -467,6 +526,7 @@ local function onDataLoaded(player: Player)
 	end)
 
 	pushState(player, "¡Bienvenido! Mina con E y compra mascotas con la tecla M")
+	checkAchievements(player)
 end
 
 function EconomyService.start()
@@ -474,6 +534,7 @@ function EconomyService.start()
 	stateChanged = Remotes.getOrCreateEvent("StateChanged")
 	openShopEvent = Remotes.getOrCreateEvent("OpenShop")
 	openPetsEvent = Remotes.getOrCreateEvent("OpenPets")
+	openAchievementsEvent = Remotes.getOrCreateEvent("OpenAchievements")
 
 	local buyUpgradeFunction = Remotes.getOrCreateFunction("BuyUpgrade")
 	buyUpgradeFunction.OnServerInvoke = function(player: Player, upgradeId: any): (boolean, string)

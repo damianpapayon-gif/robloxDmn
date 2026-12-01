@@ -10,9 +10,11 @@ export type PlayerData = {
 	autoMineLevel: number,
 	ownedPets: { string },
 	equippedPet: string,
+	achievements: { string },
 	unlockedZones: { number },
 	totalMined: number,
 	totalSold: number,
+	totalEarned: number,
 }
 
 local PlayerData = {}
@@ -27,9 +29,11 @@ function PlayerData.defaults(): PlayerData
 		autoMineLevel = 0,
 		ownedPets = {},
 		equippedPet = "",
+		achievements = {},
 		unlockedZones = { 1 },
 		totalMined = 0,
 		totalSold = 0,
+		totalEarned = 0,
 	}
 end
 
@@ -41,10 +45,10 @@ local function sanitizeNumber(value: any, fallback: number, minimum: number): nu
 	return math.max(math.floor(number), minimum)
 end
 
-local function sanitizeOwnedPets(raw: any, petIds: { string }?): { string }
+local function sanitizeIds(raw: any, validIds: { string }?): { string }
 	local valid: { [string]: boolean } = {}
-	if petIds then
-		for _, id in petIds do
+	if validIds then
+		for _, id in validIds do
 			valid[id] = true
 		end
 	end
@@ -90,11 +94,11 @@ local function sanitizeZones(raw: any, zoneCount: number): { number }
 end
 
 --- Corrige datos corruptos o de versiones antiguas antes de usarlos.
---- `petIds` filtra mascotas que ya no existen en la configuración.
-function PlayerData.sanitize(raw: any, zoneCount: number, petIds: { string }?): PlayerData
+--- `petIds` y `achievementIds` filtran ids que ya no existen en la configuración.
+function PlayerData.sanitize(raw: any, zoneCount: number, petIds: { string }?, achievementIds: { string }?): PlayerData
 	local defaults = PlayerData.defaults()
 	local data: any = raw
-	local ownedPets = sanitizeOwnedPets(data.ownedPets, petIds)
+	local ownedPets = sanitizeIds(data.ownedPets, petIds)
 
 	return {
 		cash = sanitizeNumber(data.cash, defaults.cash, 0),
@@ -104,9 +108,11 @@ function PlayerData.sanitize(raw: any, zoneCount: number, petIds: { string }?): 
 		autoMineLevel = sanitizeNumber(data.autoMineLevel, defaults.autoMineLevel, 0),
 		ownedPets = ownedPets,
 		equippedPet = sanitizeEquipped(data.equippedPet, ownedPets),
+		achievements = sanitizeIds(data.achievements, achievementIds),
 		unlockedZones = sanitizeZones(data.unlockedZones, zoneCount),
 		totalMined = sanitizeNumber(data.totalMined, defaults.totalMined, 0),
 		totalSold = sanitizeNumber(data.totalSold, defaults.totalSold, 0),
+		totalEarned = sanitizeNumber(data.totalEarned, defaults.totalEarned, 0),
 	}
 end
 

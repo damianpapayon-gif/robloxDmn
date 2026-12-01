@@ -13,6 +13,11 @@ export type StatePayload = {
 	petMultiplier: number,
 	equippedPet: string,
 	ownedPets: { string },
+	totalMined: number,
+	totalSold: number,
+	totalEarned: number,
+	unlockedZones: { number },
+	achievements: { string },
 	multiplier: number,
 	message: string?,
 }

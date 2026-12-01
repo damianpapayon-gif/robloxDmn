@@ -20,6 +20,15 @@ export type Pet = {
 	Cost: number,
 }
 
+export type Achievement = {
+	Id: string,
+	Name: string,
+	Description: string,
+	Stat: string,
+	Goal: number,
+	Reward: number,
+}
+
 export type Config = {
 	Game: {
 		Name: string,
@@ -74,6 +83,7 @@ export type Config = {
 		},
 	},
 	Pets: { Pet },
+	Achievements: { Achievement },
 	Zones: { Zone },
 	Data: {
 		StoreName: string,
@@ -84,7 +94,7 @@ export type Config = {
 local Config: Config = {
 	Game = {
 		Name = "Robloxdamian",
-		Version = "0.5.0",
+		Version = "0.6.0",
 	},
 	Logging = {
 		MinLevel = "Info",
@@ -142,11 +152,71 @@ local Config: Config = {
 		{ Id = "dragon", Name = "Dragón", Rarity = "Épico", Multiplier = 2, Cost = 150000 },
 		{ Id = "phoenix", Name = "Fénix", Rarity = "Legendario", Multiplier = 3, Cost = 1000000 },
 	},
+	Achievements = {
+		{
+			Id = "first_ore",
+			Name = "Primer golpe",
+			Description = "Mina tu primer mineral",
+			Stat = "totalMined",
+			Goal = 1,
+			Reward = 100,
+		},
+		{
+			Id = "miner_100",
+			Name = "Minero",
+			Description = "Mina 100 minerales",
+			Stat = "totalMined",
+			Goal = 100,
+			Reward = 2000,
+		},
+		{
+			Id = "seller_1000",
+			Name = "Vendedor",
+			Description = "Vende 1.000 minerales",
+			Stat = "totalSold",
+			Goal = 1000,
+			Reward = 10000,
+		},
+		{
+			Id = "earner_100k",
+			Name = "Empresario",
+			Description = "Gana 100.000 $ vendiendo",
+			Stat = "totalEarned",
+			Goal = 100000,
+			Reward = 20000,
+		},
+		{
+			Id = "explorer_3",
+			Name = "Explorador",
+			Description = "Desbloquea 3 zonas",
+			Stat = "zones",
+			Goal = 3,
+			Reward = 5000,
+		},
+		{
+			Id = "rebirth_1",
+			Name = "Renacido",
+			Description = "Haz tu primer rebirth",
+			Stat = "rebirths",
+			Goal = 1,
+			Reward = 25000,
+		},
+		{
+			Id = "pets_3",
+			Name = "Coleccionista",
+			Description = "Consigue 3 mascotas",
+			Stat = "pets",
+			Goal = 3,
+			Reward = 50000,
+		},
+	},
 	Zones = {
 		{ Name = "Cantera", OreValue = 5, UnlockCost = 0 },
 		{ Name = "Cueva", OreValue = 15, UnlockCost = 500 },
 		{ Name = "Volcán", OreValue = 40, UnlockCost = 5000 },
 		{ Name = "Cristal", OreValue = 120, UnlockCost = 50000 },
+		{ Name = "Abismo", OreValue = 400, UnlockCost = 400000 },
+		{ Name = "Estelar", OreValue = 1200, UnlockCost = 3000000 },
 	},
 	Data = {
 		StoreName = "PlayerData",
