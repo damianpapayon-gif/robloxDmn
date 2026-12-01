@@ -29,6 +29,15 @@ export type Achievement = {
 	Reward: number,
 }
 
+export type DailyMission = {
+	Id: string,
+	Name: string,
+	Description: string,
+	Stat: string,
+	Goal: number,
+	Reward: number,
+}
+
 export type Config = {
 	Game: {
 		Name: string,
@@ -84,6 +93,10 @@ export type Config = {
 	},
 	Pets: { Pet },
 	Achievements: { Achievement },
+	Daily: {
+		Count: number,
+		Missions: { DailyMission },
+	},
 	Zones: { Zone },
 	Data: {
 		StoreName: string,
@@ -94,7 +107,7 @@ export type Config = {
 local Config: Config = {
 	Game = {
 		Name = "Robloxdamian",
-		Version = "0.6.0",
+		Version = "0.7.0",
 	},
 	Logging = {
 		MinLevel = "Info",
@@ -208,6 +221,75 @@ local Config: Config = {
 			Stat = "pets",
 			Goal = 3,
 			Reward = 50000,
+		},
+	},
+	Daily = {
+		Count = 3,
+		Missions = {
+			{
+				Id = "mine_25",
+				Name = "Picar piedra",
+				Description = "Mina 25 minerales",
+				Stat = "mined",
+				Goal = 25,
+				Reward = 500,
+			},
+			{
+				Id = "mine_100",
+				Name = "Turno completo",
+				Description = "Mina 100 minerales",
+				Stat = "mined",
+				Goal = 100,
+				Reward = 2500,
+			},
+			{
+				Id = "sell_50",
+				Name = "Buen viaje",
+				Description = "Vende 50 minerales",
+				Stat = "sold",
+				Goal = 50,
+				Reward = 1000,
+			},
+			{
+				Id = "sell_250",
+				Name = "Mayorista",
+				Description = "Vende 250 minerales",
+				Stat = "sold",
+				Goal = 250,
+				Reward = 5000,
+			},
+			{
+				Id = "earn_5k",
+				Name = "Caja del día",
+				Description = "Gana 5.000 $ vendiendo",
+				Stat = "earned",
+				Goal = 5000,
+				Reward = 1500,
+			},
+			{
+				Id = "earn_25k",
+				Name = "Gran jornada",
+				Description = "Gana 25.000 $ vendiendo",
+				Stat = "earned",
+				Goal = 25000,
+				Reward = 6000,
+			},
+			{
+				Id = "rebirth_1",
+				Name = "Nuevo comienzo",
+				Description = "Haz un rebirth hoy",
+				Stat = "rebirths",
+				Goal = 1,
+				Reward = 8000,
+			},
+			{
+				Id = "zone_1",
+				Name = "Ruta nueva",
+				Description = "Desbloquea una zona hoy",
+				Stat = "zones",
+				Goal = 1,
+				Reward = 3000,
+			},
 		},
 	},
 	Zones = {

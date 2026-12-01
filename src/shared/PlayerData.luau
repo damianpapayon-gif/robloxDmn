@@ -2,6 +2,16 @@
 -- Datos persistentes del jugador y su saneado.
 -- Puro (sin APIs de Roblox) para poder testearlo con Lune.
 
+export type DailyProgress = {
+	day: number,
+	mined: number,
+	sold: number,
+	earned: number,
+	rebirths: number,
+	zones: number,
+	claimed: { string },
+}
+
 export type PlayerData = {
 	cash: number,
 	level: number,
@@ -11,6 +21,7 @@ export type PlayerData = {
 	ownedPets: { string },
 	equippedPet: string,
 	achievements: { string },
+	daily: DailyProgress,
 	unlockedZones: { number },
 	totalMined: number,
 	totalSold: number,
@@ -30,6 +41,15 @@ function PlayerData.defaults(): PlayerData
 		ownedPets = {},
 		equippedPet = "",
 		achievements = {},
+		daily = {
+			day = 0,
+			mined = 0,
+			sold = 0,
+			earned = 0,
+			rebirths = 0,
+			zones = 0,
+			claimed = {},
+		},
 		unlockedZones = { 1 },
 		totalMined = 0,
 		totalSold = 0,
@@ -75,6 +95,20 @@ local function sanitizeEquipped(raw: any, owned: { string }): string
 	return ""
 end
 
+local function sanitizeDaily(raw: any, missionIds: { string }?): DailyProgress
+	local data: any = if type(raw) == "table" then raw else {}
+
+	return {
+		day = sanitizeNumber(data.day, 0, 0),
+		mined = sanitizeNumber(data.mined, 0, 0),
+		sold = sanitizeNumber(data.sold, 0, 0),
+		earned = sanitizeNumber(data.earned, 0, 0),
+		rebirths = sanitizeNumber(data.rebirths, 0, 0),
+		zones = sanitizeNumber(data.zones, 0, 0),
+		claimed = sanitizeIds(data.claimed, missionIds),
+	}
+end
+
 local function sanitizeZones(raw: any, zoneCount: number): { number }
 	local seen: { [number]: boolean } = { [1] = true }
 	local result: { number } = { 1 }
@@ -94,10 +128,16 @@ local function sanitizeZones(raw: any, zoneCount: number): { number }
 end
 
 --- Corrige datos corruptos o de versiones antiguas antes de usarlos.
---- `petIds` y `achievementIds` filtran ids que ya no existen en la configuración.
-function PlayerData.sanitize(raw: any, zoneCount: number, petIds: { string }?, achievementIds: { string }?): PlayerData
+--- Los ids filtran valores que ya no existen en la configuración.
+function PlayerData.sanitize(
+	raw: any,
+	zoneCount: number,
+	petIds: { string }?,
+	achievementIds: { string }?,
+	dailyMissionIds: { string }?
+): PlayerData
 	local defaults = PlayerData.defaults()
-	local data: any = raw
+	local data: any = if type(raw) == "table" then raw else {}
 	local ownedPets = sanitizeIds(data.ownedPets, petIds)
 
 	return {
@@ -109,6 +149,7 @@ function PlayerData.sanitize(raw: any, zoneCount: number, petIds: { string }?, a
 		ownedPets = ownedPets,
 		equippedPet = sanitizeEquipped(data.equippedPet, ownedPets),
 		achievements = sanitizeIds(data.achievements, achievementIds),
+		daily = sanitizeDaily(data.daily, dailyMissionIds),
 		unlockedZones = sanitizeZones(data.unlockedZones, zoneCount),
 		totalMined = sanitizeNumber(data.totalMined, defaults.totalMined, 0),
 		totalSold = sanitizeNumber(data.totalSold, defaults.totalSold, 0),

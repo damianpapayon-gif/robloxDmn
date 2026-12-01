@@ -4,6 +4,7 @@
 
 local Achievements = require("../src/shared/Achievements")
 local Config = require("../src/shared/Config")
+local Dailies = require("../src/shared/Dailies")
 local Economy = require("../src/shared/Economy")
 local Pets = require("../src/shared/Pets")
 local PlayerData = require("../src/shared/PlayerData")
@@ -224,6 +225,90 @@ test("Achievements.newlyCompleted filtra reclamados y pendientes", function()
 	assert(pending[1].Id == "a")
 end)
 
+test("Config define misiones diarias válidas", function()
+	assert(Config.Daily.Count > 0)
+	assert(#Config.Daily.Missions >= Config.Daily.Count)
+
+	local validStats: { [string]: boolean } = {
+		mined = true,
+		sold = true,
+		earned = true,
+		rebirths = true,
+		zones = true,
+	}
+
+	local seen: { [string]: boolean } = {}
+	for _, mission in Config.Daily.Missions do
+		assert(type(mission.Id) == "string" and #mission.Id > 0)
+		assert(not seen[mission.Id], `misión repetida: {mission.Id}`)
+		seen[mission.Id] = true
+		assert(type(mission.Name) == "string" and #mission.Name > 0)
+		assert(mission.Goal > 0)
+		assert(mission.Reward > 0)
+		assert(validStats[mission.Stat], `estadística desconocida: {mission.Stat}`)
+	end
+end)
+
+test("Dailies.today agrupa por día UTC", function()
+	assert(Dailies.today(0) == 0)
+	assert(Dailies.today(86399) == 0)
+	assert(Dailies.today(86400) == 1)
+	assert(Dailies.today(86400 * 2 + 5) == 2)
+end)
+
+test("Dailies.ensureFresh reinicia al cambiar de día", function()
+	local progress = Dailies.fresh(1)
+	progress.mined = 10
+	progress.claimed = { "a" }
+
+	local same = Dailies.ensureFresh(progress, 1)
+	assert(same.mined == 10)
+	assert(#same.claimed == 1)
+
+	local reset = Dailies.ensureFresh(progress, 2)
+	assert(reset.day == 2)
+	assert(reset.mined == 0)
+	assert(#reset.claimed == 0)
+end)
+
+test("Dailies.missionsForDay es determinista y sin repetidos", function()
+	local first = Dailies.missionsForDay(Config.Daily.Missions, Config.Daily.Count, 12345)
+	local second = Dailies.missionsForDay(Config.Daily.Missions, Config.Daily.Count, 12345)
+	assert(#first == Config.Daily.Count)
+
+	local seen: { [string]: boolean } = {}
+	for index, mission in first do
+		assert(second[index].Id == mission.Id)
+		assert(not seen[mission.Id], `misión duplicada en el día: {mission.Id}`)
+		seen[mission.Id] = true
+	end
+end)
+
+test("Dailies.missionsForDay limita al tamaño del pool", function()
+	local missions = Dailies.missionsForDay(Config.Daily.Missions, 999, 7)
+	assert(#missions == #Config.Daily.Missions)
+end)
+
+test("Dailies mide progreso y completado", function()
+	local progress = Dailies.fresh(1)
+	progress.mined = 30
+	progress.sold = 10
+	progress.earned = 500
+	progress.rebirths = 1
+	progress.zones = 2
+
+	local mined: Dailies.Mission = { Id = "m", Name = "M", Description = "", Stat = "mined", Goal = 25, Reward = 1 }
+	local sold: Dailies.Mission = { Id = "s", Name = "S", Description = "", Stat = "sold", Goal = 50, Reward = 1 }
+
+	assert(Dailies.valueOf(mined, progress) == 30)
+	assert(Dailies.isComplete(mined, progress))
+	assert(Dailies.valueOf(sold, progress) == 10)
+	assert(not Dailies.isComplete(sold, progress))
+	assert(
+		Dailies.valueOf({ Id = "x", Name = "X", Description = "", Stat = "otra", Goal = 1, Reward = 1 }, progress) == 0
+	)
+end)
+
 test("Config define efectos y sonidos", function()
 	assert(type(Config.Fx.Enabled) == "boolean")
 	for name, soundId in Config.Fx.Sounds do
@@ -287,6 +372,9 @@ test("PlayerData.defaults crea una partida nueva válida", function()
 	assert(data.equippedPet == "")
 	assert(#data.achievements == 0)
 	assert(data.totalEarned == 0)
+	assert(data.daily.day == 0)
+	assert(data.daily.mined == 0)
+	assert(#data.daily.claimed == 0)
 	assert(data.unlockedZones[1] == 1)
 	assert(#data.unlockedZones == 1)
 	assert(data.totalMined == 0)
@@ -350,6 +438,35 @@ end)
 test("PlayerData.sanitize limpia totalEarned", function()
 	local data = PlayerData.sanitize({ totalEarned = -5 }, #Config.Zones)
 	assert(data.totalEarned == 0)
+end)
+
+test("PlayerData.sanitize sanea el progreso diario", function()
+	local data = PlayerData.sanitize({
+		daily = {
+			day = 20000,
+			mined = 12.7,
+			sold = -3,
+			earned = "40",
+			rebirths = 1,
+			zones = 2,
+			claimed = { "a", "a", "z", 7 },
+		},
+	}, #Config.Zones, nil, nil, { "a", "b" })
+	assert(data.daily.day == 20000)
+	assert(data.daily.mined == 12)
+	assert(data.daily.sold == 0)
+	assert(data.daily.earned == 40)
+	assert(data.daily.rebirths == 1)
+	assert(data.daily.zones == 2)
+	assert(#data.daily.claimed == 1)
+	assert(data.daily.claimed[1] == "a")
+end)
+
+test("PlayerData.sanitize crea progreso diario si falta", function()
+	local data = PlayerData.sanitize({ daily = "roto" }, #Config.Zones)
+	assert(data.daily.day == 0)
+	assert(data.daily.mined == 0)
+	assert(#data.daily.claimed == 0)
 end)
 
 test("PlayerData.sanitize limpia zonas inválidas", function()

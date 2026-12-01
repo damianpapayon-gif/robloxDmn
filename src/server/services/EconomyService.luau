@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Achievements = require(Shared:WaitForChild("Achievements"))
 local Config = require(Shared:WaitForChild("Config"))
+local Dailies = require(Shared:WaitForChild("Dailies"))
 local Economy = require(Shared:WaitForChild("Economy"))
 local Logger = require(Shared:WaitForChild("Logger"))
 local Pets = require(Shared:WaitForChild("Pets"))
@@ -35,6 +36,7 @@ local stateChanged: RemoteEvent? = nil
 local openShopEvent: RemoteEvent? = nil
 local openPetsEvent: RemoteEvent? = nil
 local openAchievementsEvent: RemoteEvent? = nil
+local openDailyEvent: RemoteEvent? = nil
 
 local function totalOre(player: Player): number
 	local zones = oreByZone[player]
@@ -53,12 +55,20 @@ local function petMultiplierFor(data: PlayerData.PlayerData): number
 	return Pets.multiplierFor(data.equippedPet, Config.Pets)
 end
 
+--- Devuelve el progreso diario del día actual (lo reinicia si cambió el día).
+local function ensureDaily(data: PlayerData.PlayerData): PlayerData.DailyProgress
+	local today = Dailies.today(os.time())
+	data.daily = Dailies.ensureFresh(data.daily, today)
+	return data.daily
+end
+
 local function pushState(player: Player, message: string?)
 	local data = DataService.getData(player)
 	if not data or not stateChanged then
 		return
 	end
 
+	ensureDaily(data)
 	local petMultiplier = petMultiplierFor(data)
 	local payload: Types.StatePayload = {
 		cash = data.cash,
@@ -76,6 +86,7 @@ local function pushState(player: Player, message: string?)
 		totalEarned = data.totalEarned,
 		unlockedZones = data.unlockedZones,
 		achievements = data.achievements,
+		daily = data.daily,
 		multiplier = Economy.rebirthMultiplier(data.rebirths, Config.Rebirth) * petMultiplier,
 		message = message,
 	}
@@ -206,6 +217,7 @@ local function addOreInternal(player: Player, zoneIndex: number, amount: number,
 
 	zones[zoneIndex] = (zones[zoneIndex] or 0) + added
 	data.totalMined += added
+	ensureDaily(data).mined += added
 	pushState(player, if quiet then nil else `+{added} mineral`)
 	checkAchievements(player)
 	return true
@@ -248,6 +260,10 @@ function EconomyService.sell(player: Player): number
 	data.cash += earned
 	data.totalSold += sold
 	data.totalEarned += earned
+
+	local daily = ensureDaily(data)
+	daily.sold += sold
+	daily.earned += earned
 
 	if earned > 0 then
 		local position = characterPosition(player)
@@ -362,6 +378,53 @@ function EconomyService.openAchievements(player: Player)
 	end
 end
 
+--- Abre el panel de misiones diarias en el cliente (lo llama el pad celeste).
+function EconomyService.openDaily(player: Player)
+	if openDailyEvent then
+		openDailyEvent:FireClient(player)
+	end
+end
+
+--- Reclama la recompensa de una misión diaria completada.
+function EconomyService.claimDaily(player: Player, missionId: string): (boolean, string)
+	local data = DataService.getData(player)
+	if not data then
+		return false, "Cargando tus datos..."
+	end
+	if isRateLimited(player) then
+		return false, "Espera un momento"
+	end
+
+	local daily = ensureDaily(data)
+	local missions = Dailies.missionsForDay(Config.Daily.Missions, Config.Daily.Count, daily.day)
+	local mission: Dailies.Mission? = nil
+	for _, candidate in missions do
+		if candidate.Id == missionId then
+			mission = candidate
+			break
+		end
+	end
+	if not mission then
+		return false, "Misión no disponible hoy"
+	end
+	if table.find(daily.claimed, missionId) then
+		return false, "Recompensa ya reclamada"
+	end
+	if not Dailies.isComplete(mission, daily) then
+		return false, "Misión sin completar"
+	end
+
+	table.insert(daily.claimed, missionId)
+	data.cash += mission.Reward
+
+	burstAtPlayer(player, Color3.fromRGB(120, 220, 255), 20)
+	soundAtPlayer(player, Config.Fx.Sounds.Sell, 0.6)
+
+	local message = `¡{mission.Name}! +${mission.Reward}`
+	pushState(player, message)
+	return true, message
+end
+
 --- Compra una mascota. Si no hay ninguna equipada, la equipa.
 function EconomyService.buyPet(player: Player, petId: string): (boolean, string)
 	local data = DataService.getData(player)
@@ -454,6 +517,7 @@ function EconomyService.enterZone(player: Player, zoneIndex: number): boolean
 	data.cash -= zone.UnlockCost
 	table.insert(data.unlockedZones, zoneIndex)
 	table.sort(data.unlockedZones)
+	ensureDaily(data).zones += 1
 
 	burstAtPlayer(player, Color3.fromRGB(120, 200, 220), 14)
 	soundAtPlayer(player, Config.Fx.Sounds.Upgrade, 0.4)
@@ -479,6 +543,7 @@ function EconomyService.rebirth(player: Player): boolean
 	data.cash = 0
 	data.level = 1
 	data.rebirths += 1
+	ensureDaily(data).rebirths += 1
 	oreByZone[player] = {}
 
 	local multiplier = Economy.rebirthMultiplier(data.rebirths, Config.Rebirth)
@@ -535,6 +600,7 @@ function EconomyService.start()
 	openShopEvent = Remotes.getOrCreateEvent("OpenShop")
 	openPetsEvent = Remotes.getOrCreateEvent("OpenPets")
 	openAchievementsEvent = Remotes.getOrCreateEvent("OpenAchievements")
+	openDailyEvent = Remotes.getOrCreateEvent("OpenDaily")
 
 	local buyUpgradeFunction = Remotes.getOrCreateFunction("BuyUpgrade")
 	buyUpgradeFunction.OnServerInvoke = function(player: Player, upgradeId: any): (boolean, string)
@@ -556,6 +622,14 @@ function EconomyService.start()
 			return EconomyService.equipPet(player, petId)
 		end
 		return false, "Acción desconocida"
+	end
+
+	local dailyActionFunction = Remotes.getOrCreateFunction("DailyAction")
+	dailyActionFunction.OnServerInvoke = function(player: Player, missionId: any): (boolean, string)
+		if type(missionId) ~= "string" then
+			return false, "Misión inválida"
+		end
+		return EconomyService.claimDaily(player, missionId)
 	end
 
 	readyEvent.OnServerEvent:Connect(function(player)
