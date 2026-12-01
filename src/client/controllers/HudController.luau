@@ -10,6 +10,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Economy = require(Shared:WaitForChild("Economy"))
 local Logger = require(Shared:WaitForChild("Logger"))
+local Pets = require(Shared:WaitForChild("Pets"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local Types = require(Shared:WaitForChild("Types"))
 
@@ -85,19 +86,28 @@ function HudController.start()
 		addLabel(panel, "Ore", "Mineral: 0/0", 18, Color3.fromRGB(240, 200, 110), 2, Enum.Font.GothamMedium)
 	local levelLabel =
 		addLabel(panel, "Level", "Mochila Nv.1", 16, Color3.fromRGB(150, 180, 250), 3, Enum.Font.GothamMedium)
-	local rebirthLabel =
-		addLabel(panel, "Rebirth", "Rebirth 0 · x1.0", 16, Color3.fromRGB(200, 150, 250), 4, Enum.Font.GothamMedium)
+	local rebirthLabel = addLabel(
+		panel,
+		"Rebirth",
+		"Rebirth 0 · Multi x1.0",
+		16,
+		Color3.fromRGB(200, 150, 250),
+		4,
+		Enum.Font.GothamMedium
+	)
+	local petLabel =
+		addLabel(panel, "Pet", "Mascota: ninguna [M]", 15, Color3.fromRGB(240, 160, 220), 5, Enum.Font.GothamMedium)
 
 	local hint = Instance.new("TextLabel")
 	hint.Name = "Hint"
 	hint.AnchorPoint = Vector2.new(0.5, 1)
-	hint.Position = UDim2.new(0.5, 0, 1, -16)
-	hint.Size = UDim2.fromOffset(680, 26)
+	hint.Position = UDim2.new(0.5, 0, 1, -14)
+	hint.Size = UDim2.fromOffset(680, 38)
 	hint.BackgroundTransparency = 1
 	hint.Font = Enum.Font.GothamMedium
-	hint.Text = "E: minar  ·  Verde: vender  ·  Azul/B: tienda  ·  Morado: rebirth  ·  Portales: zonas"
+	hint.Text = "E: minar · Verde: vender · Azul/B: tienda · M: mascotas\nMorado: rebirth · Portales: zonas"
 	hint.TextColor3 = Color3.fromRGB(235, 235, 235)
-	hint.TextSize = 16
+	hint.TextSize = 15
 	hint.TextStrokeTransparency = 0.6
 	hint.Parent = screenGui
 
@@ -137,7 +147,10 @@ function HudController.start()
 		cashLabel.Text = `Cash: ${payload.cash}`
 		oreLabel.Text = `Mineral: {payload.ore}/{payload.capacity}`
 		levelLabel.Text = `Mochila Nv.{payload.level} · mejora: ${Economy.upgradeCost(payload.level, Config.Economy)}`
-		rebirthLabel.Text = `Rebirth {payload.rebirths} · x{string.format("%.1f", payload.multiplier)}`
+		rebirthLabel.Text = `Rebirth {payload.rebirths} · Multi x{string.format("%.2f", payload.multiplier)}`
+
+		local equipped = Pets.find(payload.equippedPet, Config.Pets)
+		petLabel.Text = if equipped then `Mascota: {equipped.Name} x{equipped.Multiplier}` else "Mascota: ninguna [M]"
 
 		if payload.message and #payload.message > 0 then
 			showToast(payload.message)

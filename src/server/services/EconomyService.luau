@@ -10,6 +10,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Economy = require(Shared:WaitForChild("Economy"))
 local Logger = require(Shared:WaitForChild("Logger"))
+local Pets = require(Shared:WaitForChild("Pets"))
 local PlayerData = require(Shared:WaitForChild("PlayerData"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local Types = require(Shared:WaitForChild("Types"))
@@ -31,6 +32,7 @@ local characterConnections: { [Player]: RBXScriptConnection } = {}
 
 local stateChanged: RemoteEvent? = nil
 local openShopEvent: RemoteEvent? = nil
+local openPetsEvent: RemoteEvent? = nil
 
 local function totalOre(player: Player): number
 	local zones = oreByZone[player]
@@ -45,12 +47,17 @@ local function totalOre(player: Player): number
 	return total
 end
 
+local function petMultiplierFor(data: PlayerData.PlayerData): number
+	return Pets.multiplierFor(data.equippedPet, Config.Pets)
+end
+
 local function pushState(player: Player, message: string?)
 	local data = DataService.getData(player)
 	if not data or not stateChanged then
 		return
 	end
 
+	local petMultiplier = petMultiplierFor(data)
 	local payload: Types.StatePayload = {
 		cash = data.cash,
 		ore = totalOre(player),
@@ -59,7 +66,10 @@ local function pushState(player: Player, message: string?)
 		rebirths = data.rebirths,
 		speedLevel = data.speedLevel,
 		autoMineLevel = data.autoMineLevel,
-		multiplier = Economy.rebirthMultiplier(data.rebirths, Config.Rebirth),
+		petMultiplier = petMultiplier,
+		equippedPet = data.equippedPet,
+		ownedPets = data.ownedPets,
+		multiplier = Economy.rebirthMultiplier(data.rebirths, Config.Rebirth) * petMultiplier,
 		message = message,
 	}
 	stateChanged:FireClient(player, payload)
@@ -175,7 +185,7 @@ function EconomyService.sell(player: Player): number
 		return 0
 	end
 
-	local multiplier = Economy.rebirthMultiplier(data.rebirths, Config.Rebirth)
+	local multiplier = Economy.rebirthMultiplier(data.rebirths, Config.Rebirth) * petMultiplierFor(data)
 	local earned = 0
 	local sold = 0
 
@@ -289,6 +299,83 @@ function EconomyService.openShop(player: Player)
 	end
 end
 
+--- Abre el panel de mascotas en el cliente (lo llama el pad rosa).
+function EconomyService.openPets(player: Player)
+	if openPetsEvent then
+		openPetsEvent:FireClient(player)
+	end
+end
+
+--- Compra una mascota. Si no hay ninguna equipada, la equipa.
+function EconomyService.buyPet(player: Player, petId: string): (boolean, string)
+	local data = DataService.getData(player)
+	local pet = Pets.find(petId, Config.Pets)
+	if not data then
+		return false, "Cargando tus datos..."
+	end
+	if not pet then
+		return false, "Mascota inválida"
+	end
+	if isRateLimited(player) then
+		return false, "Espera un momento"
+	end
+	if Pets.isOwned(petId, data.ownedPets) then
+		return false, `Ya tienes a {pet.Name}`
+	end
+	if data.cash < pet.Cost then
+		return false, `Te faltan ${pet.Cost - data.cash} para {pet.Name}`
+	end
+
+	data.cash -= pet.Cost
+	table.insert(data.ownedPets, petId)
+
+	local autoEquipped = data.equippedPet == ""
+	if autoEquipped then
+		data.equippedPet = petId
+	end
+
+	burstAtPlayer(player, Color3.fromRGB(230, 130, 200), 20)
+	soundAtPlayer(player, Config.Fx.Sounds.Upgrade, 0.5)
+
+	local message = if autoEquipped
+		then `¡{pet.Name} comprado y equipado! x{pet.Multiplier} en ventas`
+		else `¡{pet.Name} comprado!`
+	pushState(player, message)
+	return true, message
+end
+
+--- Equipa una mascota ya comprada. `petId = ""` la quita.
+function EconomyService.equipPet(player: Player, petId: string): (boolean, string)
+	local data = DataService.getData(player)
+	if not data then
+		return false, "Cargando tus datos..."
+	end
+	if isRateLimited(player) then
+		return false, "Espera un momento"
+	end
+
+	if petId == "" then
+		data.equippedPet = ""
+		pushState(player, "Mascota quitada")
+		return true, "Mascota quitada"
+	end
+
+	local pet = Pets.find(petId, Config.Pets)
+	if not pet then
+		return false, "Mascota inválida"
+	end
+	if not Pets.isOwned(petId, data.ownedPets) then
+		return false, `No tienes a {pet.Name}`
+	end
+
+	data.equippedPet = petId
+	soundAtPlayer(player, Config.Fx.Sounds.Upgrade, 0.35)
+
+	local message = `{pet.Name} equipado: x{pet.Multiplier} en ventas`
+	pushState(player, message)
+	return true, message
+end
+
 --- Entra en una zona; si está bloqueada intenta comprarla.
 --- Devuelve true si el jugador puede estar en la zona (y hay que teletransportarlo).
 function EconomyService.enterZone(player: Player, zoneIndex: number): boolean
@@ -379,20 +466,35 @@ local function onDataLoaded(player: Player)
 		task.defer(EconomyService.applyWalkSpeed, player)
 	end)
 
-	pushState(player, "¡Bienvenido! Mina con E y mejora en la tienda azul")
+	pushState(player, "¡Bienvenido! Mina con E y compra mascotas con la tecla M")
 end
 
 function EconomyService.start()
 	local readyEvent = Remotes.getOrCreateEvent("Ready")
 	stateChanged = Remotes.getOrCreateEvent("StateChanged")
 	openShopEvent = Remotes.getOrCreateEvent("OpenShop")
-	local buyUpgradeFunction = Remotes.getOrCreateFunction("BuyUpgrade")
+	openPetsEvent = Remotes.getOrCreateEvent("OpenPets")
 
+	local buyUpgradeFunction = Remotes.getOrCreateFunction("BuyUpgrade")
 	buyUpgradeFunction.OnServerInvoke = function(player: Player, upgradeId: any): (boolean, string)
 		if type(upgradeId) ~= "string" then
 			return false, "Mejora inválida"
 		end
 		return EconomyService.buyUpgrade(player, upgradeId)
+	end
+
+	local petActionFunction = Remotes.getOrCreateFunction("PetAction")
+	petActionFunction.OnServerInvoke = function(player: Player, action: any, petId: any): (boolean, string)
+		if type(action) ~= "string" or type(petId) ~= "string" then
+			return false, "Acción inválida"
+		end
+		if action == "buy" then
+			return EconomyService.buyPet(player, petId)
+		end
+		if action == "equip" then
+			return EconomyService.equipPet(player, petId)
+		end
+		return false, "Acción desconocida"
 	end
 
 	readyEvent.OnServerEvent:Connect(function(player)

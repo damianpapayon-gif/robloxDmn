@@ -24,6 +24,11 @@ local DataService = {
 -- ProfileStore no publica tipos Luau; usamos any en esta frontera.
 type Profile = any
 
+local petIds: { string } = {}
+for _, pet in Config.Pets do
+	table.insert(petIds, pet.Id)
+end
+
 local liveStore = ProfileStore.New(Config.Data.StoreName, PlayerData.defaults())
 local useMock = RunService:IsStudio() and Config.Data.UseMockInStudio
 local store = if useMock then liveStore.Mock else liveStore
@@ -66,7 +71,7 @@ local function loadProfile(player: Player)
 
 	profile:AddUserId(player.UserId)
 	profile:Reconcile()
-	profile.Data = PlayerData.sanitize(profile.Data, #Config.Zones)
+	profile.Data = PlayerData.sanitize(profile.Data, #Config.Zones, petIds)
 
 	profile.OnSessionEnd:Connect(function()
 		profiles[player] = nil

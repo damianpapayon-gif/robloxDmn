@@ -32,13 +32,13 @@ Plugin de Studio: `%LOCALAPPDATA%\Roblox\Plugins\Rojo.rbxm`.
 3. En VS Code, ejecuta la tarea **Rojo: Serve (sync con Studio)** (`Ctrl+Shift+B` o
    *Terminal → Run Task*).
 4. En Studio: pestaña **Plugins** → **Rojo** → **Connect** (`localhost:34872`).
-5. Pulsa **Play** en Studio. Verás en la consola `[Server][Info] Iniciando Robloxdamian v0.4.0`.
+5. Pulsa **Play** en Studio. Verás en la consola `[Server][Info] Iniciando Robloxdamian v0.5.0`.
 
 A partir de ahí, cada archivo que guardes en `src/` se aplica al instante en Studio.
 
-## Prototipo jugable (v0.4.0)
+## Prototipo jugable (v0.5.0)
 
-Loop: **minar → vender → mejorar en la tienda → desbloquear zonas → renacer**.
+Loop: **minar → vender → mejorar en la tienda → equipar mascotas → desbloquear zonas → renacer**.
 
 - 4 zonas con minerales de distinto valor: 5 $, 15 $, 40 $ y 120 $ por unidad.
 - Cada zona tiene 20 minerales: mantén **E** para minar (reaparecen a los 6 s).
@@ -46,8 +46,9 @@ Loop: **minar → vender → mejorar en la tienda → desbloquear zonas → rena
   el multiplicador de rebirth.
 - **Pad azul (TIENDA)**: abre la tienda de mejoras (también con la tecla **B** o el
   botón de abajo a la derecha).
+- **Pad rosa (MASCOTAS)**: abre el panel de mascotas (también con la tecla **M**).
 - **Pad morado (REBIRTH)**: reinicia cash y mochila a cambio de +0.5x de venta
-  permanente. Las zonas desbloqueadas se conservan.
+  permanente. Las zonas desbloqueadas y las mascotas se conservan.
 - **Portales**: teletransportan a cada zona; si está bloqueada, la compran con cash.
 - HUD con cash, mineral/capacidad, nivel, rebirth y avisos.
 - **Efectos**: chispas al minar/vender/mejorar, "+cash" flotante, sonidos y aviso de
@@ -69,6 +70,22 @@ Panel con tres mejoras comprables; el servidor valida el cash y aplica el efecto
 
 El auto-minado respeta la capacidad de la mochila y se detiene cuando está llena.
 Los niveles comprados se mantienen al renacer.
+
+### Mascotas
+
+Se compran con cash y multiplican el valor de venta de todo el mineral. Solo se puede
+llevar una equipada a la vez; el multiplicador se combina con el de rebirth.
+
+| Mascota | Rareza | Multiplicador | Coste |
+| --- | --- | --- | --- |
+| Perro | Común | x1.25 | 5.000 $ |
+| Gato | Raro | x1.5 | 25.000 $ |
+| Dragón | Épico | x2 | 150.000 $ |
+| Fénix | Legendario | x3 | 1.000.000 $ |
+
+- Al comprar la primera mascota se equipa automáticamente.
+- En el panel puedes **equipar**, **quitar** o comprar otra; el servidor valida todo.
+- Las mascotas compradas y la equipada se guardan en el perfil.
 
 ### Efectos y sonido
 
@@ -103,18 +120,18 @@ Ese archivo es el juego completo compilado.
 
 ## Siguientes pasos sugeridos
 
-1. **Mascotas**: inventario, equipado y multiplicadores.
-2. **Más contenido**: nuevas zonas, minerales raros y logros.
-3. **Balance**: curvas de precio/coste en `Config.Economy`, `Config.Shop` y `Config.Rebirth`.
+1. **Más contenido**: nuevas zonas, minerales raros, misiones y logros.
+2. **Mascotas**: huevos, rarezas al azar y fusión de mascotas repetidas.
+3. **Balance**: curvas de precio/coste en `Config.Economy`, `Config.Shop`, `Config.Pets` y `Config.Rebirth`.
 4. **Analytics**: registrar sesiones/ingresos con algodev o GameAnalytics.
 
 ## Estructura
 
 ```
 src/
-  shared/            Config · Economy · PlayerData · Remotes · Types (puros)
+  shared/            Config · Economy · Pets · PlayerData · Remotes · Types (puros)
   server/            init.server.luau + services/ (Fx, Data, Player, Economy, World)
-  client/            init.client.luau + controllers/ (Hud, Shop)
+  client/            init.client.luau + controllers/ (Hud, Shop, Pet)
 tests/               Tests con Lune (lógica pura)
 scripts/check.ps1    Chequeo completo: formato, lint, tipos, build y tests
 default.project.json Mapa carpeta -> jerarquía de Roblox

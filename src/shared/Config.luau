@@ -12,6 +12,14 @@ export type Zone = {
 	UnlockCost: number,
 }
 
+export type Pet = {
+	Id: string,
+	Name: string,
+	Rarity: string,
+	Multiplier: number,
+	Cost: number,
+}
+
 export type Config = {
 	Game: {
 		Name: string,
@@ -65,6 +73,7 @@ export type Config = {
 			Rebirth: string,
 		},
 	},
+	Pets: { Pet },
 	Zones: { Zone },
 	Data: {
 		StoreName: string,
@@ -75,7 +84,7 @@ export type Config = {
 local Config: Config = {
 	Game = {
 		Name = "Robloxdamian",
-		Version = "0.4.0",
+		Version = "0.5.0",
 	},
 	Logging = {
 		MinLevel = "Info",
@@ -126,6 +135,12 @@ local Config: Config = {
 			Upgrade = "rbxasset://sounds/clickfast.wav",
 			Rebirth = "rbxasset://sounds/bass.wav",
 		},
+	},
+	Pets = {
+		{ Id = "dog", Name = "Perro", Rarity = "Común", Multiplier = 1.25, Cost = 5000 },
+		{ Id = "cat", Name = "Gato", Rarity = "Raro", Multiplier = 1.5, Cost = 25000 },
+		{ Id = "dragon", Name = "Dragón", Rarity = "Épico", Multiplier = 2, Cost = 150000 },
+		{ Id = "phoenix", Name = "Fénix", Rarity = "Legendario", Multiplier = 3, Cost = 1000000 },
 	},
 	Zones = {
 		{ Name = "Cantera", OreValue = 5, UnlockCost = 0 },

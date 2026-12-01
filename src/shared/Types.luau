@@ -10,6 +10,9 @@ export type StatePayload = {
 	rebirths: number,
 	speedLevel: number,
 	autoMineLevel: number,
+	petMultiplier: number,
+	equippedPet: string,
+	ownedPets: { string },
 	multiplier: number,
 	message: string?,
 }

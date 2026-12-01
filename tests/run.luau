@@ -4,6 +4,7 @@
 
 local Config = require("../src/shared/Config")
 local Economy = require("../src/shared/Economy")
+local Pets = require("../src/shared/Pets")
 local PlayerData = require("../src/shared/PlayerData")
 local Table = require("../src/shared/Table")
 
@@ -109,6 +110,38 @@ test("rebirthRequirement escala por rebirth", function()
 	assert(Economy.rebirthRequirement(1, Config.Rebirth) > Economy.rebirthRequirement(0, Config.Rebirth))
 end)
 
+test("Config define mascotas válidas", function()
+	assert(#Config.Pets >= 3)
+
+	local seen: { [string]: boolean } = {}
+	for _, pet in Config.Pets do
+		assert(type(pet.Id) == "string" and #pet.Id > 0)
+		assert(not seen[pet.Id], `id de mascota repetido: {pet.Id}`)
+		seen[pet.Id] = true
+		assert(type(pet.Name) == "string" and #pet.Name > 0)
+		assert(type(pet.Rarity) == "string" and #pet.Rarity > 0)
+		assert(pet.Multiplier >= 1)
+		assert(pet.Cost > 0)
+	end
+end)
+
+test("Pets.find encuentra por id", function()
+	local pet = Pets.find("dog", Config.Pets)
+	assert(pet ~= nil and pet.Name == "Perro")
+	assert(Pets.find("no-existe", Config.Pets) == nil)
+end)
+
+test("Pets.multiplierFor vale 1 sin mascota", function()
+	assert(Pets.multiplierFor("", Config.Pets) == 1)
+	assert(Pets.multiplierFor("no-existe", Config.Pets) == 1)
+	assert(Pets.multiplierFor("dog", Config.Pets) == 1.25)
+end)
+
+test("Pets.isOwned busca en la lista", function()
+	assert(Pets.isOwned("dog", { "dog", "cat" }))
+	assert(not Pets.isOwned("phoenix", { "dog" }))
+end)
+
 test("Config define efectos y sonidos", function()
 	assert(type(Config.Fx.Enabled) == "boolean")
 	for name, soundId in Config.Fx.Sounds do
@@ -168,6 +201,8 @@ test("PlayerData.defaults crea una partida nueva válida", function()
 	assert(data.rebirths == 0)
 	assert(data.speedLevel == 0)
 	assert(data.autoMineLevel == 0)
+	assert(#data.ownedPets == 0)
+	assert(data.equippedPet == "")
 	assert(data.unlockedZones[1] == 1)
 	assert(#data.unlockedZones == 1)
 	assert(data.totalMined == 0)
@@ -198,6 +233,26 @@ test("PlayerData.sanitize limpia niveles de tienda", function()
 	local data = PlayerData.sanitize({ speedLevel = -3, autoMineLevel = 4.8 }, #Config.Zones)
 	assert(data.speedLevel == 0)
 	assert(data.autoMineLevel == 4)
+end)
+
+test("PlayerData.sanitize filtra mascotas inválidas", function()
+	local petIds = { "dog", "cat" }
+	local data = PlayerData.sanitize({
+		ownedPets = { "dog", "dog", "phoenix", 5, "cat" },
+		equippedPet = "phoenix",
+	}, #Config.Zones, petIds)
+	assert(#data.ownedPets == 2)
+	assert(data.ownedPets[1] == "dog")
+	assert(data.ownedPets[2] == "cat")
+	assert(data.equippedPet == "")
+end)
+
+test("PlayerData.sanitize conserva la mascota equipada válida", function()
+	local data = PlayerData.sanitize({
+		ownedPets = { "cat", "dog" },
+		equippedPet = "dog",
+	}, #Config.Zones, { "dog", "cat" })
+	assert(data.equippedPet == "dog")
 end)
 
 test("PlayerData.sanitize limpia zonas inválidas", function()

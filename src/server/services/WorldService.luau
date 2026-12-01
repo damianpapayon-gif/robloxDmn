@@ -214,6 +214,19 @@ local function buildPlaza(parent: Instance)
 		end
 	)
 
+	createPad(
+		parent,
+		"PetPad",
+		Vector3.new(-18, 0.5, 24),
+		Vector3.new(7, 1, 7),
+		Color3.fromRGB(225, 110, 190),
+		"MASCOTAS",
+		"Abrir mascotas",
+		function(player)
+			EconomyService.openPets(player)
+		end
+	)
+
 	for zoneIndex, zone in Config.Zones do
 		local costText = if zone.UnlockCost <= 0 then "Gratis" else `Desbloquear: ${zone.UnlockCost}`
 		local x = -27 + (zoneIndex - 1) * 18
