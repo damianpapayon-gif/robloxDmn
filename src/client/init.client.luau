@@ -18,6 +18,7 @@ local ShopController = require(script.controllers.ShopController)
 local PetController = require(script.controllers.PetController)
 local AchievementController = require(script.controllers.AchievementController)
 local DailyController = require(script.controllers.DailyController)
+local StreakController = require(script.controllers.StreakController)
 
 local controllers: { { name: string, start: () -> () } } = {
 	HudController,
@@ -25,6 +26,7 @@ local controllers: { { name: string, start: () -> () } } = {
 	PetController,
 	AchievementController,
 	DailyController,
+	StreakController,
 }
 
 local function start()

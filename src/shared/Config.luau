@@ -97,6 +97,9 @@ export type Config = {
 		Count: number,
 		Missions: { DailyMission },
 	},
+	Streak: {
+		Rewards: { number },
+	},
 	Zones: { Zone },
 	Data: {
 		StoreName: string,
@@ -107,7 +110,7 @@ export type Config = {
 local Config: Config = {
 	Game = {
 		Name = "Robloxdamian",
-		Version = "0.7.0",
+		Version = "0.8.0",
 	},
 	Logging = {
 		MinLevel = "Info",
@@ -291,6 +294,10 @@ local Config: Config = {
 				Reward = 3000,
 			},
 		},
+	},
+	Streak = {
+		-- Recompensa por día consecutivo; al pasar de 7 vuelve al día 1.
+		Rewards = { 500, 1000, 2000, 3500, 6000, 10000, 20000 },
 	},
 	Zones = {
 		{ Name = "Cantera", OreValue = 5, UnlockCost = 0 },

@@ -32,11 +32,11 @@ Plugin de Studio: `%LOCALAPPDATA%\Roblox\Plugins\Rojo.rbxm`.
 3. En VS Code, ejecuta la tarea **Rojo: Serve (sync con Studio)** (`Ctrl+Shift+B` o
    *Terminal → Run Task*).
 4. En Studio: pestaña **Plugins** → **Rojo** → **Connect** (`localhost:34872`).
-5. Pulsa **Play** en Studio. Verás en la consola `[Server][Info] Iniciando Robloxdamian v0.7.0`.
+5. Pulsa **Play** en Studio. Verás en la consola `[Server][Info] Iniciando Robloxdamian v0.8.0`.
 
 A partir de ahí, cada archivo que guardes en `src/` se aplica al instante en Studio.
 
-## Prototipo jugable (v0.7.0)
+## Prototipo jugable (v0.8.0)
 
 Loop: **minar → vender → mejorar en la tienda → equipar mascotas → desbloquear zonas → renacer**.
 
@@ -49,15 +49,16 @@ Loop: **minar → vender → mejorar en la tienda → equipar mascotas → desbl
 - **Pad rosa (MASCOTAS)**: abre el panel de mascotas (también con la tecla **M**).
 - **Pad dorado (LOGROS)**: abre el panel de logros (también con la tecla **L**).
 - **Pad celeste (MISIONES)**: abre las misiones diarias (también con la tecla **K**).
+- **Pad naranja (RACHA)**: abre la racha diaria (también con la tecla **R**).
 - **Pad morado (REBIRTH)**: reinicia cash y mochila a cambio de +0.5x de venta
   permanente. Las zonas desbloqueadas y las mascotas se conservan.
 - **Portales**: teletransportan a cada zona; si está bloqueada, la compran con cash.
-- HUD con cash, mineral/capacidad, nivel, rebirth y avisos.
+- HUD con cash, mineral/capacidad, nivel, rebirth, mascota, racha y avisos.
 - **Efectos**: chispas al minar/vender/mejorar, "+cash" flotante, sonidos y aviso de
   rebirth (se puede apagar en `Config.Fx`).
 - Todo autoritativo en el servidor: el cliente solo pinta el estado.
 - **Datos persistentes** con ProfileStore: cash, nivel, rebirths, mejoras, mascotas,
-  logros, misiones diarias, zonas desbloqueadas y estadísticas se guardan
+  logros, misiones diarias, racha, zonas desbloqueadas y estadísticas se guardan
   automáticamente (sesión bloqueada, reintentos y guardado al salir).
 
 ### Tienda de mejoras
@@ -125,6 +126,24 @@ recompensas se reclaman manualmente desde el panel (**pad celeste** o tecla **K*
 
 El progreso diario se guarda en el perfil y solo se reinicia cuando cambia el día.
 
+### Racha diaria
+
+Cada día que entras (UTC) la racha sube un día y se paga una recompensa automática.
+Si pasas un día sin entrar, la racha vuelve a 1; el récord se conserva.
+
+| Día | Recompensa |
+| --- | --- |
+| 1 | 500 $ |
+| 2 | 1.000 $ |
+| 3 | 2.000 $ |
+| 4 | 3.500 $ |
+| 5 | 6.000 $ |
+| 6 | 10.000 $ |
+| 7 | 20.000 $ |
+
+Al llegar al día 8 el ciclo vuelve al premio del día 1. El panel (**pad naranja** o
+tecla **R**) muestra la racha actual, el récord y los premios del ciclo.
+
 ### Efectos y sonido
 
 Los efectos se crean desde el servidor para que los vean todos los jugadores:
@@ -158,7 +177,7 @@ Ese archivo es el juego completo compilado.
 
 ## Siguientes pasos sugeridos
 
-1. **Rachas de conexión**: recompensas por volver varios días seguidos.
+1. **Eventos temporales**: mineral doble o mascota de edición limitada.
 2. **Mascotas**: huevos, rarezas al azar y fusión de mascotas repetidas.
 3. **Balance**: curvas de precio/coste en `Config.Economy`, `Config.Shop`, `Config.Pets` y `Config.Rebirth`.
 4. **Analytics**: registrar sesiones/ingresos con algodev o GameAnalytics.
@@ -167,9 +186,9 @@ Ese archivo es el juego completo compilado.
 
 ```
 src/
-  shared/            Config · Economy · Pets · Achievements · Dailies · PlayerData · Remotes · Types
+  shared/            Config · Economy · Pets · Achievements · Dailies · Streaks · PlayerData · Remotes · Types
   server/            init.server.luau + services/ (Fx, Data, Player, Economy, World)
-  client/            init.client.luau + controllers/ (Hud, Shop, Pet, Achievement, Daily)
+  client/            init.client.luau + controllers/ (Hud, Shop, Pet, Achievement, Daily, Streak)
 tests/               Tests con Lune (lógica pura)
 scripts/check.ps1    Chequeo completo: formato, lint, tipos, build y tests
 default.project.json Mapa carpeta -> jerarquía de Roblox

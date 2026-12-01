@@ -12,6 +12,12 @@ export type DailyProgress = {
 	claimed: { string },
 }
 
+export type LoginStreak = {
+	streak: number,
+	lastDay: number,
+	best: number,
+}
+
 export type PlayerData = {
 	cash: number,
 	level: number,
@@ -22,6 +28,7 @@ export type PlayerData = {
 	equippedPet: string,
 	achievements: { string },
 	daily: DailyProgress,
+	login: LoginStreak,
 	unlockedZones: { number },
 	totalMined: number,
 	totalSold: number,
@@ -49,6 +56,11 @@ function PlayerData.defaults(): PlayerData
 			rebirths = 0,
 			zones = 0,
 			claimed = {},
+		},
+		login = {
+			streak = 0,
+			lastDay = 0,
+			best = 0,
 		},
 		unlockedZones = { 1 },
 		totalMined = 0,
@@ -109,6 +121,18 @@ local function sanitizeDaily(raw: any, missionIds: { string }?): DailyProgress
 	}
 end
 
+local function sanitizeLogin(raw: any): LoginStreak
+	local data: any = if type(raw) == "table" then raw else {}
+	local streak = sanitizeNumber(data.streak, 0, 0)
+	local best = math.max(sanitizeNumber(data.best, 0, 0), streak)
+
+	return {
+		streak = streak,
+		lastDay = sanitizeNumber(data.lastDay, 0, 0),
+		best = best,
+	}
+end
+
 local function sanitizeZones(raw: any, zoneCount: number): { number }
 	local seen: { [number]: boolean } = { [1] = true }
 	local result: { number } = { 1 }
@@ -150,6 +174,7 @@ function PlayerData.sanitize(
 		equippedPet = sanitizeEquipped(data.equippedPet, ownedPets),
 		achievements = sanitizeIds(data.achievements, achievementIds),
 		daily = sanitizeDaily(data.daily, dailyMissionIds),
+		login = sanitizeLogin(data.login),
 		unlockedZones = sanitizeZones(data.unlockedZones, zoneCount),
 		totalMined = sanitizeNumber(data.totalMined, defaults.totalMined, 0),
 		totalSold = sanitizeNumber(data.totalSold, defaults.totalSold, 0),

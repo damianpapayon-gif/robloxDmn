@@ -15,6 +15,7 @@ local Logger = require(Shared:WaitForChild("Logger"))
 local Pets = require(Shared:WaitForChild("Pets"))
 local PlayerData = require(Shared:WaitForChild("PlayerData"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
+local Streaks = require(Shared:WaitForChild("Streaks"))
 local Types = require(Shared:WaitForChild("Types"))
 
 local DataService = require(script.Parent.DataService)
@@ -37,6 +38,7 @@ local openShopEvent: RemoteEvent? = nil
 local openPetsEvent: RemoteEvent? = nil
 local openAchievementsEvent: RemoteEvent? = nil
 local openDailyEvent: RemoteEvent? = nil
+local openStreakEvent: RemoteEvent? = nil
 
 local function totalOre(player: Player): number
 	local zones = oreByZone[player]
@@ -87,6 +89,7 @@ local function pushState(player: Player, message: string?)
 		unlockedZones = data.unlockedZones,
 		achievements = data.achievements,
 		daily = data.daily,
+		login = data.login,
 		multiplier = Economy.rebirthMultiplier(data.rebirths, Config.Rebirth) * petMultiplier,
 		message = message,
 	}
@@ -177,6 +180,28 @@ local function checkAchievements(player: Player)
 
 	local label = table.concat(names, " · ")
 	pushState(player, `¡Logro {label}! +${reward}`)
+end
+
+--- Suma la racha de conexión del día y paga su recompensa (una vez al día).
+local function applyLoginStreak(player: Player)
+	local data = DataService.getData(player)
+	if not data then
+		return
+	end
+
+	local today = Dailies.today(os.time())
+	local result = Streaks.advance(data.login, today, Config.Streak.Rewards)
+	if not result.counted then
+		return
+	end
+
+	data.login = result.login
+	data.cash += result.reward
+
+	burstAtPlayer(player, Color3.fromRGB(255, 200, 80), 24)
+	soundAtPlayer(player, Config.Fx.Sounds.Upgrade, 0.6)
+
+	pushState(player, `Racha de {result.login.streak} días: +${result.reward}`)
 end
 
 --- Aplica la velocidad mejorada al personaje actual (si existe).
@@ -382,6 +407,13 @@ end
 function EconomyService.openDaily(player: Player)
 	if openDailyEvent then
 		openDailyEvent:FireClient(player)
+	end
+end
+
+--- Abre el panel de la racha de conexión (lo llama el pad naranja).
+function EconomyService.openStreak(player: Player)
+	if openStreakEvent then
+		openStreakEvent:FireClient(player)
 	end
 end
 
@@ -591,6 +623,7 @@ local function onDataLoaded(player: Player)
 	end)
 
 	pushState(player, "¡Bienvenido! Mina con E y compra mascotas con la tecla M")
+	applyLoginStreak(player)
 	checkAchievements(player)
 end
 
@@ -601,6 +634,7 @@ function EconomyService.start()
 	openPetsEvent = Remotes.getOrCreateEvent("OpenPets")
 	openAchievementsEvent = Remotes.getOrCreateEvent("OpenAchievements")
 	openDailyEvent = Remotes.getOrCreateEvent("OpenDaily")
+	openStreakEvent = Remotes.getOrCreateEvent("OpenStreak")
 
 	local buyUpgradeFunction = Remotes.getOrCreateFunction("BuyUpgrade")
 	buyUpgradeFunction.OnServerInvoke = function(player: Player, upgradeId: any): (boolean, string)

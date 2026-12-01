@@ -12,6 +12,13 @@ export type DailyProgress = {
 	claimed: { string },
 }
 
+--- Racha de conexión del jugador.
+export type LoginStreak = {
+	streak: number,
+	lastDay: number,
+	best: number,
+}
+
 --- Lo que el servidor envía al cliente para pintar el HUD.
 export type StatePayload = {
 	cash: number,
@@ -30,6 +37,7 @@ export type StatePayload = {
 	unlockedZones: { number },
 	achievements: { string },
 	daily: DailyProgress,
+	login: LoginStreak,
 	multiplier: number,
 	message: string?,
 }

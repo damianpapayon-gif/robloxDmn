@@ -255,13 +255,26 @@ local function buildPlaza(parent: Instance)
 		end
 	)
 
+	createPad(
+		parent,
+		"StreakPad",
+		Vector3.new(0, 0.5, 32),
+		Vector3.new(7, 1, 7),
+		Color3.fromRGB(255, 170, 60),
+		"RACHA",
+		"Abrir racha diaria",
+		function(player)
+			EconomyService.openStreak(player)
+		end
+	)
+
 	for zoneIndex, zone in Config.Zones do
 		local costText = if zone.UnlockCost <= 0 then "Gratis" else `Desbloquear: ${zone.UnlockCost}`
 		local x = -27 + (zoneIndex - 1) * 18
 		createPad(
 			parent,
 			`Portal{zoneIndex}`,
-			Vector3.new(x, 0.5, 36),
+			Vector3.new(x, 0.5, 44),
 			Vector3.new(7, 1, 7),
 			ZONE_COLORS[zoneIndex] or ZONE_COLORS[1],
 			`{zone.Name} · {costText}`,
