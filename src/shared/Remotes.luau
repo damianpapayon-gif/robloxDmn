@@ -34,10 +34,30 @@ function Remotes.getOrCreateEvent(name: string): RemoteEvent
 	return remote
 end
 
+--- Devuelve (creándola si hace falta) una RemoteFunction. Solo servidor.
+function Remotes.getOrCreateFunction(name: string): RemoteFunction
+	local folder = Remotes.serverFolder()
+	local existing = folder:FindFirstChild(name)
+	if existing and existing:IsA("RemoteFunction") then
+		return existing
+	end
+
+	local remote = Instance.new("RemoteFunction")
+	remote.Name = name
+	remote.Parent = folder
+	return remote
+end
+
 --- Espera un RemoteEvent creado por el servidor. Solo cliente.
 function Remotes.waitForEvent(name: string): RemoteEvent
 	local folder = ReplicatedStorage:WaitForChild(FOLDER_NAME)
 	return folder:WaitForChild(name) :: RemoteEvent
+end
+
+--- Espera una RemoteFunction creada por el servidor. Solo cliente.
+function Remotes.waitForFunction(name: string): RemoteFunction
+	local folder = ReplicatedStorage:WaitForChild(FOLDER_NAME)
+	return folder:WaitForChild(name) :: RemoteFunction
 end
 
 return Remotes

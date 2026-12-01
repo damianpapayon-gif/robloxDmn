@@ -18,6 +18,21 @@ export type RebirthRules = {
 	MultiplierPerRebirth: number,
 }
 
+export type SpeedRules = {
+	BaseCost: number,
+	CostMultiplier: number,
+	SpeedPerLevel: number,
+	MaxLevel: number,
+}
+
+export type AutoMineRules = {
+	BaseCost: number,
+	CostMultiplier: number,
+	OrePerTick: number,
+	IntervalSeconds: number,
+	MaxLevel: number,
+}
+
 local Economy = {}
 
 --- Capacidad de la mochila según el nivel.
@@ -33,10 +48,33 @@ function Economy.sellValue(ore: number, valuePerOre: number): number
 	return math.floor(ore * valuePerOre)
 end
 
+--- Coste de una compra a partir del coste base y su multiplicador.
+--- `currentLevel` 0 o 1 pagan el coste base.
+function Economy.unitCost(baseCost: number, costMultiplier: number, currentLevel: number): number
+	return math.floor(baseCost * costMultiplier ^ math.max(currentLevel - 1, 0))
+end
+
 --- Coste de la siguiente mejora de mochila.
 function Economy.upgradeCost(level: number, rules: Rules): number
-	local upgrade = rules.Upgrade
-	return math.floor(upgrade.BaseCost * upgrade.CostMultiplier ^ math.max(level - 1, 0))
+	return Economy.unitCost(rules.Upgrade.BaseCost, rules.Upgrade.CostMultiplier, level)
+end
+
+--- Indica si una mejora ya está al máximo (0 = sin límite).
+function Economy.isMaxLevel(level: number, maxLevel: number): boolean
+	return maxLevel > 0 and level >= maxLevel
+end
+
+--- Velocidad de caminado con la mejora de velocidad aplicada.
+function Economy.speedForLevel(baseSpeed: number, level: number, rules: SpeedRules): number
+	return baseSpeed + math.max(level, 0) * rules.SpeedPerLevel
+end
+
+--- Mineral que produce el auto-minado en cada tick (0 si está apagado).
+function Economy.autoMineAmount(level: number, rules: AutoMineRules): number
+	if level <= 0 then
+		return 0
+	end
+	return math.floor(level * rules.OrePerTick)
 end
 
 --- Cuánto mineral cabe todavía.

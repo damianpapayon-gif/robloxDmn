@@ -184,14 +184,14 @@ local function buildPlaza(parent: Instance)
 
 	createPad(
 		parent,
-		"UpgradePad",
+		"ShopPad",
 		Vector3.new(9, 0.5, 14),
 		Vector3.new(9, 1, 9),
 		Color3.fromRGB(64, 128, 220),
-		"MEJORAR",
-		"Mejorar",
+		"TIENDA · mejoras",
+		"Abrir tienda",
 		function(player)
-			EconomyService.upgrade(player)
+			EconomyService.openShop(player)
 		end
 	)
 

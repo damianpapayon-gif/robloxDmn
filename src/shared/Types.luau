@@ -8,6 +8,8 @@ export type StatePayload = {
 	capacity: number,
 	level: number,
 	rebirths: number,
+	speedLevel: number,
+	autoMineLevel: number,
 	multiplier: number,
 	message: string?,
 }

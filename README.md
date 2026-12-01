@@ -32,27 +32,41 @@ Plugin de Studio: `%LOCALAPPDATA%\Roblox\Plugins\Rojo.rbxm`.
 3. En VS Code, ejecuta la tarea **Rojo: Serve (sync con Studio)** (`Ctrl+Shift+B` o
    *Terminal → Run Task*).
 4. En Studio: pestaña **Plugins** → **Rojo** → **Connect** (`localhost:34872`).
-5. Pulsa **Play** en Studio. Verás en la consola `[Server][Info] Iniciando Robloxdamian v0.2.0`.
+5. Pulsa **Play** en Studio. Verás en la consola `[Server][Info] Iniciando Robloxdamian v0.3.0`.
 
 A partir de ahí, cada archivo que guardes en `src/` se aplica al instante en Studio.
 
-## Prototipo jugable (v0.2.0)
+## Prototipo jugable (v0.3.0)
 
-Loop: **minar → vender → mejorar mochila → desbloquear zonas → renacer**.
+Loop: **minar → vender → mejorar en la tienda → desbloquear zonas → renacer**.
 
 - 4 zonas con minerales de distinto valor: 5 $, 15 $, 40 $ y 120 $ por unidad.
 - Cada zona tiene 20 minerales: mantén **E** para minar (reaparecen a los 6 s).
 - **Pad verde (VENDER)**: vende todo el mineral; cada zona paga su valor y se aplica
   el multiplicador de rebirth.
-- **Pad azul (MEJORAR)**: sube la capacidad de la mochila (150 $, luego x2).
+- **Pad azul (TIENDA)**: abre la tienda de mejoras (también con la tecla **B** o el
+  botón de abajo a la derecha).
 - **Pad morado (REBIRTH)**: reinicia cash y mochila a cambio de +0.5x de venta
   permanente. Las zonas desbloqueadas se conservan.
 - **Portales**: teletransportan a cada zona; si está bloqueada, la compran con cash.
 - HUD con cash, mineral/capacidad, nivel, rebirth y avisos.
 - Todo autoritativo en el servidor: el cliente solo pinta el estado.
-- **Datos persistentes** con ProfileStore: cash, nivel, rebirths, zonas desbloqueadas
-  y estadísticas se guardan automáticamente (sesión bloqueada, reintentos y guardado
-  al salir).
+- **Datos persistentes** con ProfileStore: cash, nivel, rebirths, mejoras, zonas
+  desbloqueadas y estadísticas se guardan automáticamente (sesión bloqueada, reintentos
+  y guardado al salir).
+
+### Tienda de mejoras
+
+Panel con tres mejoras comprables; el servidor valida el cash y aplica el efecto.
+
+| Mejora | Efecto | Coste inicial | Escalado |
+| --- | --- | --- | --- |
+| Mochila | +10 de capacidad por nivel | 150 $ | x2 |
+| Velocidad | +2 de WalkSpeed por nivel (máx. 10) | 250 $ | x1.8 |
+| Auto-minado | +1 mineral de tu mejor zona por nivel cada 8 s (máx. 10) | 1.000 $ | x2.2 |
+
+El auto-minado respeta la capacidad de la mochila y se detiene cuando está llena.
+Los niveles comprados se mantienen al renacer.
 
 ### Persistencia: Studio vs juego publicado
 
@@ -76,11 +90,10 @@ Ese archivo es el juego completo compilado.
 
 ## Siguientes pasos sugeridos
 
-1. **Tienda de mejoras**: velocidad, capacidad y auto-minado con UI real.
-2. **Feedback**: efectos al minar (partículas, sonido), animación de venta.
-3. **Mascotas**: inventario, equipado y multiplicadores.
-4. **Balance**: curvas de precio/coste en `Config.Economy` y `Config.Rebirth`.
-5. **Analytics**: registrar sesiones/ingresos con algodev o GameAnalytics.
+1. **Feedback**: efectos al minar (partículas, sonido), animación de venta.
+2. **Mascotas**: inventario, equipado y multiplicadores.
+3. **Balance**: curvas de precio/coste en `Config.Economy`, `Config.Shop` y `Config.Rebirth`.
+4. **Analytics**: registrar sesiones/ingresos con algodev o GameAnalytics.
 
 ## Estructura
 
@@ -88,7 +101,7 @@ Ese archivo es el juego completo compilado.
 src/
   shared/            Config · Economy · PlayerData · Remotes · Types (puros)
   server/            init.server.luau + services/ (Data, Player, Economy, World)
-  client/            init.client.luau + controllers/ (Hud)
+  client/            init.client.luau + controllers/ (Hud, Shop)
 tests/               Tests con Lune (lógica pura)
 scripts/check.ps1    Chequeo completo: formato, lint, tipos, build y tests
 default.project.json Mapa carpeta -> jerarquía de Roblox

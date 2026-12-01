@@ -14,9 +14,11 @@ local Config = require(Shared:WaitForChild("Config"))
 local log = Logger.new("Client")
 
 local HudController = require(script.controllers.HudController)
+local ShopController = require(script.controllers.ShopController)
 
 local controllers: { { name: string, start: () -> () } } = {
 	HudController,
+	ShopController,
 }
 
 local function start()

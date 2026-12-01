@@ -109,11 +109,58 @@ test("rebirthRequirement escala por rebirth", function()
 	assert(Economy.rebirthRequirement(1, Config.Rebirth) > Economy.rebirthRequirement(0, Config.Rebirth))
 end)
 
+test("Config define tienda con valores válidos", function()
+	local speed = Config.Shop.Speed
+	local auto = Config.Shop.AutoMine
+	assert(speed.BaseCost > 0 and speed.CostMultiplier > 1)
+	assert(speed.SpeedPerLevel > 0 and speed.MaxLevel > 0)
+	assert(auto.BaseCost > 0 and auto.CostMultiplier > 1)
+	assert(auto.OrePerTick >= 1 and auto.IntervalSeconds > 0 and auto.MaxLevel > 0)
+end)
+
+test("unitCost coincide con upgradeCost de la mochila", function()
+	local upgrade = Config.Economy.Upgrade
+	for level = 1, 5 do
+		assert(
+			Economy.unitCost(upgrade.BaseCost, upgrade.CostMultiplier, level)
+				== Economy.upgradeCost(level, Config.Economy)
+		)
+	end
+end)
+
+test("unitCost cobra el coste base en el primer nivel", function()
+	assert(Economy.unitCost(1000, 2.2, 0) == 1000)
+	assert(Economy.unitCost(1000, 2.2, 1) == 1000)
+	assert(Economy.unitCost(1000, 2.2, 2) == 2200)
+end)
+
+test("speedForLevel suma velocidad por nivel", function()
+	local rules = Config.Shop.Speed
+	assert(Economy.speedForLevel(16, 0, rules) == 16)
+	assert(Economy.speedForLevel(16, 3, rules) == 16 + 3 * rules.SpeedPerLevel)
+	assert(Economy.speedForLevel(16, -2, rules) == 16)
+end)
+
+test("autoMineAmount escala y se apaga en nivel 0", function()
+	local rules = Config.Shop.AutoMine
+	assert(Economy.autoMineAmount(0, rules) == 0)
+	assert(Economy.autoMineAmount(1, rules) == rules.OrePerTick)
+	assert(Economy.autoMineAmount(4, rules) == 4 * rules.OrePerTick)
+end)
+
+test("isMaxLevel respeta el límite", function()
+	assert(Economy.isMaxLevel(0, 0) == false)
+	assert(Economy.isMaxLevel(9, 10) == false)
+	assert(Economy.isMaxLevel(10, 10) == true)
+end)
+
 test("PlayerData.defaults crea una partida nueva válida", function()
 	local data = PlayerData.defaults()
 	assert(data.cash == Config.Economy.StartingCash)
 	assert(data.level == 1)
 	assert(data.rebirths == 0)
+	assert(data.speedLevel == 0)
+	assert(data.autoMineLevel == 0)
 	assert(data.unlockedZones[1] == 1)
 	assert(#data.unlockedZones == 1)
 	assert(data.totalMined == 0)
@@ -138,6 +185,12 @@ test("PlayerData.sanitize redondea decimales y NaN", function()
 	assert(data.cash == 10)
 	assert(data.level == 2)
 	assert(data.totalMined == 0)
+end)
+
+test("PlayerData.sanitize limpia niveles de tienda", function()
+	local data = PlayerData.sanitize({ speedLevel = -3, autoMineLevel = 4.8 }, #Config.Zones)
+	assert(data.speedLevel == 0)
+	assert(data.autoMineLevel == 4)
 end)
 
 test("PlayerData.sanitize limpia zonas inválidas", function()

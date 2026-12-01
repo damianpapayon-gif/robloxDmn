@@ -1,7 +1,7 @@
 --!strict
--- Economía autoritativa: cash, mineral por zona, mejoras, desbloqueo de zonas y rebirth.
--- cash/level/rebirths/zonas viven en los datos persistentes (DataService);
--- el mineral es solo de la sesión actual.
+-- Economía autoritativa: cash, mineral por zona, tienda de mejoras, desbloqueo
+-- de zonas y rebirth. cash/niveles/rebirths/zonas viven en los datos
+-- persistentes (DataService); el mineral es solo de la sesión actual.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -10,6 +10,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Economy = require(Shared:WaitForChild("Economy"))
 local Logger = require(Shared:WaitForChild("Logger"))
+local PlayerData = require(Shared:WaitForChild("PlayerData"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local Types = require(Shared:WaitForChild("Types"))
 
@@ -25,8 +26,10 @@ local EconomyService = {
 local oreByZone: { [Player]: { [number]: number } } = {}
 local lastAction: { [Player]: number } = {}
 local lastReady: { [Player]: number } = {}
+local characterConnections: { [Player]: RBXScriptConnection } = {}
 
 local stateChanged: RemoteEvent? = nil
+local openShopEvent: RemoteEvent? = nil
 
 local function totalOre(player: Player): number
 	local zones = oreByZone[player]
@@ -53,6 +56,8 @@ local function pushState(player: Player, message: string?)
 		capacity = Economy.capacityForLevel(data.level, Config.Economy),
 		level = data.level,
 		rebirths = data.rebirths,
+		speedLevel = data.speedLevel,
+		autoMineLevel = data.autoMineLevel,
 		multiplier = Economy.rebirthMultiplier(data.rebirths, Config.Rebirth),
 		message = message,
 	}
@@ -73,10 +78,31 @@ local function isZoneUnlocked(data: { unlockedZones: { number } }, zoneIndex: nu
 	return table.find(data.unlockedZones, zoneIndex) ~= nil
 end
 
---- Añade mineral de una zona a la mochila.
-function EconomyService.addOre(player: Player, zoneIndex: number, amount: number): boolean
+--- Zona desbloqueada de mayor valor (las zonas están ordenadas por valor).
+local function bestUnlockedZone(data: { unlockedZones: { number } }): number
+	local best = 1
+	for _, zoneIndex in data.unlockedZones do
+		if Config.Zones[zoneIndex] and zoneIndex > best then
+			best = zoneIndex
+		end
+	end
+	return best
+end
+
+--- Aplica la velocidad mejorada al personaje actual (si existe).
+function EconomyService.applyWalkSpeed(player: Player)
 	local data = DataService.getData(player)
-	if not data or amount <= 0 or isRateLimited(player) then
+	local character = player.Character
+	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
+	if not data or not humanoid then
+		return
+	end
+	humanoid.WalkSpeed = Economy.speedForLevel(Config.Player.WalkSpeed, data.speedLevel, Config.Shop.Speed)
+end
+
+local function addOreInternal(player: Player, zoneIndex: number, amount: number, quiet: boolean): boolean
+	local data = DataService.getData(player)
+	if not data or amount <= 0 then
 		return false
 	end
 	if not isZoneUnlocked(data, zoneIndex) then
@@ -84,22 +110,33 @@ function EconomyService.addOre(player: Player, zoneIndex: number, amount: number
 	end
 
 	local capacity = Economy.capacityForLevel(data.level, Config.Economy)
-	local ore = totalOre(player)
-	if Economy.remainingSpace(ore, capacity) <= 0 then
-		pushState(player, "Mochila llena: vende en el pad verde")
+	local space = Economy.remainingSpace(totalOre(player), capacity)
+	if space <= 0 then
+		if not quiet then
+			pushState(player, "Mochila llena: vende en el pad verde")
+		end
 		return false
 	end
 
+	local added = math.min(amount, space)
 	local zones = oreByZone[player]
 	if not zones then
 		zones = {}
 		oreByZone[player] = zones
 	end
 
-	zones[zoneIndex] = (zones[zoneIndex] or 0) + amount
-	data.totalMined += amount
-	pushState(player, `+{amount} mineral`)
+	zones[zoneIndex] = (zones[zoneIndex] or 0) + added
+	data.totalMined += added
+	pushState(player, if quiet then nil else `+{added} mineral`)
 	return true
+end
+
+--- Añade mineral de una zona a la mochila (acción del jugador).
+function EconomyService.addOre(player: Player, zoneIndex: number, amount: number): boolean
+	if isRateLimited(player) then
+		return false
+	end
+	return addOreInternal(player, zoneIndex, amount, false)
 end
 
 --- Vende todo el mineral (cada zona a su valor, con multiplicador de rebirth).
@@ -134,24 +171,84 @@ function EconomyService.sell(player: Player): number
 	return earned
 end
 
---- Compra la siguiente mejora de mochila.
-function EconomyService.upgrade(player: Player): boolean
-	local data = DataService.getData(player)
-	if not data or isRateLimited(player) then
-		return false
+local function buySpeed(player: Player, data: PlayerData.PlayerData): (boolean, string)
+	local rules = Config.Shop.Speed
+	if Economy.isMaxLevel(data.speedLevel, rules.MaxLevel) then
+		return false, "Velocidad ya está al máximo"
 	end
 
+	local cost = Economy.unitCost(rules.BaseCost, rules.CostMultiplier, data.speedLevel)
+	if data.cash < cost then
+		return false, `Te faltan ${cost - data.cash} para la velocidad`
+	end
+
+	data.cash -= cost
+	data.speedLevel += 1
+	EconomyService.applyWalkSpeed(player)
+	return true, `Velocidad nivel {data.speedLevel}`
+end
+
+local function buyCapacity(data: PlayerData.PlayerData): (boolean, string)
 	local cost = Economy.upgradeCost(data.level, Config.Economy)
 	if data.cash < cost then
-		pushState(player, `Te faltan ${cost - data.cash} para la mejora`)
-		return false
+		return false, `Te faltan ${cost - data.cash} para la mochila`
 	end
 
 	data.cash -= cost
 	data.level += 1
 	local capacity = Economy.capacityForLevel(data.level, Config.Economy)
-	pushState(player, `Mochila nivel {data.level}: capacidad {capacity}`)
-	return true
+	return true, `Mochila nivel {data.level}: capacidad {capacity}`
+end
+
+local function buyAutoMine(data: PlayerData.PlayerData): (boolean, string)
+	local rules = Config.Shop.AutoMine
+	if Economy.isMaxLevel(data.autoMineLevel, rules.MaxLevel) then
+		return false, "Auto-minado ya está al máximo"
+	end
+
+	local cost = Economy.unitCost(rules.BaseCost, rules.CostMultiplier, data.autoMineLevel)
+	if data.cash < cost then
+		return false, `Te faltan ${cost - data.cash} para el auto-minado`
+	end
+
+	data.cash -= cost
+	data.autoMineLevel += 1
+	local perTick = Economy.autoMineAmount(data.autoMineLevel, rules)
+	return true, `Auto-minado nivel {data.autoMineLevel}: {perTick} mineral cada {rules.IntervalSeconds}s`
+end
+
+--- Compra una mejora de la tienda. Devuelve éxito y mensaje para la UI.
+function EconomyService.buyUpgrade(player: Player, upgradeId: string): (boolean, string)
+	local data = DataService.getData(player)
+	if not data then
+		return false, "Cargando tus datos..."
+	end
+	if isRateLimited(player) then
+		return false, "Espera un momento"
+	end
+
+	local ok: boolean
+	local message: string
+
+	if upgradeId == "speed" then
+		ok, message = buySpeed(player, data)
+	elseif upgradeId == "capacity" then
+		ok, message = buyCapacity(data)
+	elseif upgradeId == "autoMine" then
+		ok, message = buyAutoMine(data)
+	else
+		ok, message = false, "Mejora desconocida"
+	end
+
+	pushState(player, message)
+	return ok, message
+end
+
+--- Abre la tienda en el cliente (lo llama el pad azul).
+function EconomyService.openShop(player: Player)
+	if openShopEvent then
+		openShopEvent:FireClient(player)
+	end
 end
 
 --- Entra en una zona; si está bloqueada intenta comprarla.
@@ -202,9 +299,48 @@ function EconomyService.rebirth(player: Player): boolean
 	return true
 end
 
+--- Un tick de auto-minado: produce mineral de la mejor zona desbloqueada.
+local function autoMineTick()
+	for _, player in Players:GetPlayers() do
+		local data = DataService.getData(player)
+		if data and data.autoMineLevel > 0 then
+			local capacity = Economy.capacityForLevel(data.level, Config.Economy)
+			local space = Economy.remainingSpace(totalOre(player), capacity)
+			local amount = Economy.autoMineAmount(data.autoMineLevel, Config.Shop.AutoMine)
+			if space > 0 and amount > 0 then
+				addOreInternal(player, bestUnlockedZone(data), math.min(amount, space), true)
+			end
+		end
+	end
+end
+
+local function onDataLoaded(player: Player)
+	oreByZone[player] = {}
+	EconomyService.applyWalkSpeed(player)
+
+	local previous = characterConnections[player]
+	if previous then
+		previous:Disconnect()
+	end
+	characterConnections[player] = player.CharacterAdded:Connect(function()
+		task.defer(EconomyService.applyWalkSpeed, player)
+	end)
+
+	pushState(player, "¡Bienvenido! Mina con E y mejora en la tienda azul")
+end
+
 function EconomyService.start()
 	local readyEvent = Remotes.getOrCreateEvent("Ready")
 	stateChanged = Remotes.getOrCreateEvent("StateChanged")
+	openShopEvent = Remotes.getOrCreateEvent("OpenShop")
+	local buyUpgradeFunction = Remotes.getOrCreateFunction("BuyUpgrade")
+
+	buyUpgradeFunction.OnServerInvoke = function(player: Player, upgradeId: any): (boolean, string)
+		if type(upgradeId) ~= "string" then
+			return false, "Mejora inválida"
+		end
+		return EconomyService.buyUpgrade(player, upgradeId)
+	end
 
 	readyEvent.OnServerEvent:Connect(function(player)
 		local now = os.clock()
@@ -216,18 +352,27 @@ function EconomyService.start()
 		pushState(player, nil)
 	end)
 
-	DataService.onLoaded(function(player)
-		oreByZone[player] = {}
-		pushState(player, "¡Bienvenido! Mina con E y vende en el pad verde")
-	end)
+	DataService.onLoaded(onDataLoaded)
 
 	Players.PlayerRemoving:Connect(function(player)
 		oreByZone[player] = nil
 		lastAction[player] = nil
 		lastReady[player] = nil
+		local connection = characterConnections[player]
+		if connection then
+			connection:Disconnect()
+			characterConnections[player] = nil
+		end
 	end)
 
-	log:info(`Economía lista con {#Config.Zones} zonas`)
+	task.spawn(function()
+		while true do
+			task.wait(Config.Shop.AutoMine.IntervalSeconds)
+			autoMineTick()
+		end
+	end)
+
+	log:info(`Economía lista con {#Config.Zones} zonas y tienda de mejoras`)
 end
 
 return EconomyService

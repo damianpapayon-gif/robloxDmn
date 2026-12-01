@@ -41,6 +41,21 @@ export type Config = {
 		RequirementMultiplier: number,
 		MultiplierPerRebirth: number,
 	},
+	Shop: {
+		Speed: {
+			BaseCost: number,
+			CostMultiplier: number,
+			SpeedPerLevel: number,
+			MaxLevel: number,
+		},
+		AutoMine: {
+			BaseCost: number,
+			CostMultiplier: number,
+			OrePerTick: number,
+			IntervalSeconds: number,
+			MaxLevel: number,
+		},
+	},
 	Zones: { Zone },
 	Data: {
 		StoreName: string,
@@ -51,7 +66,7 @@ export type Config = {
 local Config: Config = {
 	Game = {
 		Name = "Robloxdamian",
-		Version = "0.2.0",
+		Version = "0.3.0",
 	},
 	Logging = {
 		MinLevel = "Info",
@@ -76,6 +91,21 @@ local Config: Config = {
 		BaseRequirement = 10000,
 		RequirementMultiplier = 3,
 		MultiplierPerRebirth = 0.5,
+	},
+	Shop = {
+		Speed = {
+			BaseCost = 250,
+			CostMultiplier = 1.8,
+			SpeedPerLevel = 2,
+			MaxLevel = 10,
+		},
+		AutoMine = {
+			BaseCost = 1000,
+			CostMultiplier = 2.2,
+			OrePerTick = 1,
+			IntervalSeconds = 8,
+			MaxLevel = 10,
+		},
 	},
 	Zones = {
 		{ Name = "Cantera", OreValue = 5, UnlockCost = 0 },
