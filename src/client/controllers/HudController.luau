@@ -63,7 +63,7 @@ function HudController.start()
 	local panel = Instance.new("Frame")
 	panel.Name = "Stats"
 	panel.Position = UDim2.fromOffset(16, 16)
-	panel.Size = UDim2.fromOffset(280, 194)
+	panel.Size = UDim2.fromOffset(280, 222)
 	panel.BackgroundColor3 = Color3.fromRGB(18, 20, 28)
 	panel.BackgroundTransparency = 0.15
 	panel.BorderSizePixel = 0
@@ -106,6 +106,8 @@ function HudController.start()
 		6,
 		Enum.Font.GothamMedium
 	)
+	local eventLabel =
+		addLabel(panel, "Event", "Evento: ninguno [T]", 15, Color3.fromRGB(255, 140, 140), 7, Enum.Font.GothamMedium)
 
 	local hint = Instance.new("TextLabel")
 	hint.Name = "Hint"
@@ -115,7 +117,7 @@ function HudController.start()
 	hint.BackgroundTransparency = 1
 	hint.Font = Enum.Font.GothamMedium
 	hint.Text =
-		"E: minar · Verde: vender · Azul/B: tienda · M: mascotas · L: logros\nK: misiones · R: racha · Morado: rebirth · Portales: zonas"
+		"E: minar · Verde: vender · Azul/B: tienda · M: mascotas · L: logros\nK: misiones · R: racha · T: evento · Morado: rebirth · Portales: zonas"
 	hint.TextColor3 = Color3.fromRGB(235, 235, 235)
 	hint.TextSize = 15
 	hint.TextStrokeTransparency = 0.6
@@ -162,6 +164,7 @@ function HudController.start()
 		local equipped = Pets.find(payload.equippedPet, Config.Pets)
 		petLabel.Text = if equipped then `Mascota: {equipped.Name} x{equipped.Multiplier}` else "Mascota: ninguna [M]"
 		streakLabel.Text = `Racha: {payload.login.streak} días · récord {payload.login.best} [R]`
+		eventLabel.Text = `Evento: {payload.event.Name} [T]`
 
 		if payload.message and #payload.message > 0 then
 			showToast(payload.message)

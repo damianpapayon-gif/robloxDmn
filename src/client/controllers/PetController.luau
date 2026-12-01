@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
+local Events = require(Shared:WaitForChild("Events"))
 local Logger = require(Shared:WaitForChild("Logger"))
 local Pets = require(Shared:WaitForChild("Pets"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
@@ -32,10 +33,12 @@ local RARITY_COLORS: { [string]: Color3 } = {
 	["Raro"] = Color3.fromRGB(110, 170, 255),
 	["Épico"] = Color3.fromRGB(200, 140, 255),
 	["Legendario"] = Color3.fromRGB(255, 180, 80),
+	["Limitado"] = Color3.fromRGB(255, 120, 120),
 }
 
 type PetCard = {
 	id: string,
+	frame: Frame,
 	infoLabel: TextLabel,
 	costLabel: TextLabel,
 	actionButton: TextButton,
@@ -135,6 +138,7 @@ local function createCard(parent: Instance, order: number, pet: Config.Pet, onAc
 
 	return {
 		id = pet.Id,
+		frame = card,
 		infoLabel = infoLabel,
 		costLabel = costLabel,
 		actionButton = actionButton,
@@ -148,6 +152,8 @@ function PetController.start()
 	local petActionRemote: RemoteFunction? = nil
 	local lastState: Types.StatePayload? = nil
 	local cards: { PetCard } = {}
+	local currentEventId = ""
+	local currentOwnedCount = -1
 
 	local screenGui = Instance.new("ScreenGui")
 	screenGui.Name = "PetGui"
@@ -268,6 +274,22 @@ function PetController.start()
 		end
 	end
 
+	--- Recrea las tarjetas visibles: las normales y las limitadas de su evento.
+	local function rebuild(event: Types.GameEvent, ownedPets: { string })
+		for _, card in cards do
+			card.frame:Destroy()
+		end
+		table.clear(cards)
+
+		local order = 0
+		for _, pet in Config.Pets do
+			if Events.petAvailable(pet, event) or Pets.isOwned(pet.Id, ownedPets) then
+				order += 1
+				table.insert(cards, createCard(cardsHolder, order, pet, requestAction))
+			end
+		end
+	end
+
 	local function refresh()
 		local state = lastState
 		if not state then
@@ -314,10 +336,6 @@ function PetController.start()
 		return Enum.ContextActionResult.Sink
 	end, false, Enum.KeyCode.M)
 
-	for index, pet in Config.Pets do
-		table.insert(cards, createCard(cardsHolder, index, pet, requestAction))
-	end
-
 	petActionRemote = Remotes.waitForFunction("PetAction")
 
 	Remotes.waitForEvent("OpenPets").OnClientEvent:Connect(function()
@@ -326,6 +344,11 @@ function PetController.start()
 
 	Remotes.waitForEvent("StateChanged").OnClientEvent:Connect(function(payload)
 		lastState = payload
+		if payload.event.Id ~= currentEventId or #payload.ownedPets ~= currentOwnedCount then
+			currentEventId = payload.event.Id
+			currentOwnedCount = #payload.ownedPets
+			rebuild(payload.event, payload.ownedPets)
+		end
 		refresh()
 	end)
 

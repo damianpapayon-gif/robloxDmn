@@ -6,6 +6,7 @@ local Achievements = require("../src/shared/Achievements")
 local Config = require("../src/shared/Config")
 local Dailies = require("../src/shared/Dailies")
 local Economy = require("../src/shared/Economy")
+local Events = require("../src/shared/Events")
 local Pets = require("../src/shared/Pets")
 local PlayerData = require("../src/shared/PlayerData")
 local Streaks = require("../src/shared/Streaks")
@@ -367,6 +368,90 @@ test("Streaks.advance ignora días futuros", function()
 	assert(not result.counted)
 	assert(result.login.lastDay == 101)
 	assert(result.login.streak == 2)
+end)
+
+test("Config define eventos válidos", function()
+	assert(#Config.Events >= 3)
+
+	local validKinds: { [string]: boolean } = {
+		sell = true,
+		ore = true,
+		pet = true,
+		none = true,
+	}
+
+	local seen: { [string]: boolean } = {}
+	for _, event in Config.Events do
+		assert(type(event.Id) == "string" and #event.Id > 0)
+		assert(not seen[event.Id], `evento repetido: {event.Id}`)
+		seen[event.Id] = true
+		assert(type(event.Name) == "string" and #event.Name > 0)
+		assert(validKinds[event.Kind], `tipo de evento desconocido: {event.Kind}`)
+		assert(event.Multiplier >= 1)
+		if event.Kind == "pet" then
+			local petId = event.PetId
+			assert(petId ~= nil)
+			if petId then
+				local pet = Pets.find(petId, Config.Pets)
+				assert(pet ~= nil, `mascota de evento inexistente: {petId}`)
+				if pet then
+					assert(pet.EventId == event.Id)
+				end
+			end
+		end
+	end
+end)
+
+test("Events.forDay rota de forma determinista", function()
+	local first = Events.forDay(Config.Events, 42)
+	local second = Events.forDay(Config.Events, 42)
+	assert(first ~= nil and first.Id == second.Id)
+	assert(Events.forDay({}, 1) == nil)
+end)
+
+test("Events.bonusMultiplier solo aplica a su tipo", function()
+	local event: Events.Event = {
+		Id = "e",
+		Name = "E",
+		Description = "",
+		Kind = "sell",
+		Multiplier = 2,
+	}
+	assert(Events.bonusMultiplier(event, "sell") == 2)
+	assert(Events.bonusMultiplier(event, "ore") == 1)
+	assert(Events.bonusMultiplier(nil, "sell") == 1)
+end)
+
+test("Events.petAvailable respeta la mascota limitada", function()
+	local normal: Events.Pet = { Id = "dog", Name = "Perro", Rarity = "Común", Multiplier = 1.25, Cost = 1 }
+	local limited: Events.Pet = {
+		Id = "unicorn",
+		Name = "Unicornio",
+		Rarity = "Limitado",
+		Multiplier = 2.5,
+		Cost = 1,
+		EventId = "unicorn_event",
+	}
+	local event: Events.Event = {
+		Id = "unicorn_event",
+		Name = "E",
+		Description = "",
+		Kind = "pet",
+		Multiplier = 1,
+		PetId = "unicorn",
+	}
+	local other: Events.Event = { Id = "otro", Name = "O", Description = "", Kind = "none", Multiplier = 1 }
+
+	assert(Events.petAvailable(normal, nil))
+	assert(Events.petAvailable(limited, event))
+	assert(not Events.petAvailable(limited, nil))
+	assert(not Events.petAvailable(limited, other))
+end)
+
+test("Events.secondsLeft cuenta hasta medianoche UTC", function()
+	assert(Events.secondsLeft(0) == 86400)
+	assert(Events.secondsLeft(86400 - 10) == 10)
+	assert(Events.secondsLeft(86400 * 3 + 1) == 86399)
 end)
 
 test("Config define efectos y sonidos", function()

@@ -32,11 +32,11 @@ Plugin de Studio: `%LOCALAPPDATA%\Roblox\Plugins\Rojo.rbxm`.
 3. En VS Code, ejecuta la tarea **Rojo: Serve (sync con Studio)** (`Ctrl+Shift+B` o
    *Terminal → Run Task*).
 4. En Studio: pestaña **Plugins** → **Rojo** → **Connect** (`localhost:34872`).
-5. Pulsa **Play** en Studio. Verás en la consola `[Server][Info] Iniciando Robloxdamian v0.8.0`.
+5. Pulsa **Play** en Studio. Verás en la consola `[Server][Info] Iniciando Robloxdamian v0.9.0`.
 
 A partir de ahí, cada archivo que guardes en `src/` se aplica al instante en Studio.
 
-## Prototipo jugable (v0.8.0)
+## Prototipo jugable (v0.9.0)
 
 Loop: **minar → vender → mejorar en la tienda → equipar mascotas → desbloquear zonas → renacer**.
 
@@ -50,10 +50,11 @@ Loop: **minar → vender → mejorar en la tienda → equipar mascotas → desbl
 - **Pad dorado (LOGROS)**: abre el panel de logros (también con la tecla **L**).
 - **Pad celeste (MISIONES)**: abre las misiones diarias (también con la tecla **K**).
 - **Pad naranja (RACHA)**: abre la racha diaria (también con la tecla **R**).
+- **Pad rojo (EVENTO)**: abre el evento del día (también con la tecla **T**).
 - **Pad morado (REBIRTH)**: reinicia cash y mochila a cambio de +0.5x de venta
   permanente. Las zonas desbloqueadas y las mascotas se conservan.
 - **Portales**: teletransportan a cada zona; si está bloqueada, la compran con cash.
-- HUD con cash, mineral/capacidad, nivel, rebirth, mascota, racha y avisos.
+- HUD con cash, mineral/capacidad, nivel, rebirth, mascota, racha, evento y avisos.
 - **Efectos**: chispas al minar/vender/mejorar, "+cash" flotante, sonidos y aviso de
   rebirth (se puede apagar en `Config.Fx`).
 - Todo autoritativo en el servidor: el cliente solo pinta el estado.
@@ -85,10 +86,13 @@ llevar una equipada a la vez; el multiplicador se combina con el de rebirth.
 | Gato | Raro | x1.5 | 25.000 $ |
 | Dragón | Épico | x2 | 150.000 $ |
 | Fénix | Legendario | x3 | 1.000.000 $ |
+| Unicornio | Limitado | x2.5 | 500.000 $ |
 
 - Al comprar la primera mascota se equipa automáticamente.
 - En el panel puedes **equipar**, **quitar** o comprar otra; el servidor valida todo.
 - Las mascotas compradas y la equipada se guardan en el perfil.
+- El **Unicornio** solo aparece en la tienda durante su evento; si lo compras, se queda
+  para siempre en tu inventario.
 
 ### Logros
 
@@ -144,6 +148,21 @@ Si pasas un día sin entrar, la racha vuelve a 1; el récord se conserva.
 Al llegar al día 8 el ciclo vuelve al premio del día 1. El panel (**pad naranja** o
 tecla **R**) muestra la racha actual, el récord y los premios del ciclo.
 
+### Eventos temporales
+
+Cada día (UTC) hay un evento activo, igual para todos los servidores. El panel
+(**pad rojo** o tecla **T**) muestra el bonus y una cuenta atrás hasta el siguiente.
+
+| Evento | Efecto |
+| --- | --- |
+| Fiebre del oro | Las ventas pagan x2 |
+| Veta rica | Minar da el doble de mineral |
+| Unicornio salvaje | El Unicornio aparece en la tienda de mascotas |
+| Día tranquilo | Sin bonus (buen momento para renacer) |
+
+Los eventos no se guardan en el perfil: se calculan a partir del día UTC. La mascota
+limitada que compres sí se guarda y se puede equipar después.
+
 ### Efectos y sonido
 
 Los efectos se crean desde el servidor para que los vean todos los jugadores:
@@ -177,7 +196,7 @@ Ese archivo es el juego completo compilado.
 
 ## Siguientes pasos sugeridos
 
-1. **Eventos temporales**: mineral doble o mascota de edición limitada.
+1. **Misiones semanales**: retos más largos con recompensas grandes.
 2. **Mascotas**: huevos, rarezas al azar y fusión de mascotas repetidas.
 3. **Balance**: curvas de precio/coste en `Config.Economy`, `Config.Shop`, `Config.Pets` y `Config.Rebirth`.
 4. **Analytics**: registrar sesiones/ingresos con algodev o GameAnalytics.
@@ -186,9 +205,9 @@ Ese archivo es el juego completo compilado.
 
 ```
 src/
-  shared/            Config · Economy · Pets · Achievements · Dailies · Streaks · PlayerData · Remotes · Types
+  shared/            Config · Economy · Pets · Achievements · Dailies · Streaks · Events · PlayerData · Remotes · Types
   server/            init.server.luau + services/ (Fx, Data, Player, Economy, World)
-  client/            init.client.luau + controllers/ (Hud, Shop, Pet, Achievement, Daily, Streak)
+  client/            init.client.luau + controllers/ (Hud, Shop, Pet, Achievement, Daily, Streak, Event)
 tests/               Tests con Lune (lógica pura)
 scripts/check.ps1    Chequeo completo: formato, lint, tipos, build y tests
 default.project.json Mapa carpeta -> jerarquía de Roblox

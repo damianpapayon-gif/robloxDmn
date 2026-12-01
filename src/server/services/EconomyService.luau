@@ -11,6 +11,7 @@ local Achievements = require(Shared:WaitForChild("Achievements"))
 local Config = require(Shared:WaitForChild("Config"))
 local Dailies = require(Shared:WaitForChild("Dailies"))
 local Economy = require(Shared:WaitForChild("Economy"))
+local Events = require(Shared:WaitForChild("Events"))
 local Logger = require(Shared:WaitForChild("Logger"))
 local Pets = require(Shared:WaitForChild("Pets"))
 local PlayerData = require(Shared:WaitForChild("PlayerData"))
@@ -39,6 +40,7 @@ local openPetsEvent: RemoteEvent? = nil
 local openAchievementsEvent: RemoteEvent? = nil
 local openDailyEvent: RemoteEvent? = nil
 local openStreakEvent: RemoteEvent? = nil
+local openEventEvent: RemoteEvent? = nil
 
 local function totalOre(player: Player): number
 	local zones = oreByZone[player]
@@ -62,6 +64,19 @@ local function ensureDaily(data: PlayerData.PlayerData): PlayerData.DailyProgres
 	local today = Dailies.today(os.time())
 	data.daily = Dailies.ensureFresh(data.daily, today)
 	return data.daily
+end
+
+--- Evento temporal activo hoy (determinista por día UTC).
+local function currentEvent(): Events.Event
+	local today = Dailies.today(os.time())
+	return Events.forDay(Config.Events, today)
+		or {
+			Id = "none",
+			Name = "Sin evento",
+			Description = "No hay evento activo",
+			Kind = "none",
+			Multiplier = 1,
+		}
 end
 
 local function pushState(player: Player, message: string?)
@@ -90,6 +105,7 @@ local function pushState(player: Player, message: string?)
 		achievements = data.achievements,
 		daily = data.daily,
 		login = data.login,
+		event = currentEvent(),
 		multiplier = Economy.rebirthMultiplier(data.rebirths, Config.Rebirth) * petMultiplier,
 		message = message,
 	}
@@ -233,7 +249,7 @@ local function addOreInternal(player: Player, zoneIndex: number, amount: number,
 		return false
 	end
 
-	local added = math.min(amount, space)
+	local added = math.min(amount * Events.bonusMultiplier(currentEvent(), "ore"), space)
 	local zones = oreByZone[player]
 	if not zones then
 		zones = {}
@@ -269,7 +285,9 @@ function EconomyService.sell(player: Player): number
 		return 0
 	end
 
-	local multiplier = Economy.rebirthMultiplier(data.rebirths, Config.Rebirth) * petMultiplierFor(data)
+	local multiplier = Economy.rebirthMultiplier(data.rebirths, Config.Rebirth)
+		* petMultiplierFor(data)
+		* Events.bonusMultiplier(currentEvent(), "sell")
 	local earned = 0
 	local sold = 0
 
@@ -417,6 +435,13 @@ function EconomyService.openStreak(player: Player)
 	end
 end
 
+--- Abre el panel del evento del día (lo llama el pad rojo).
+function EconomyService.openEvent(player: Player)
+	if openEventEvent then
+		openEventEvent:FireClient(player)
+	end
+end
+
 --- Reclama la recompensa de una misión diaria completada.
 function EconomyService.claimDaily(player: Player, missionId: string): (boolean, string)
 	local data = DataService.getData(player)
@@ -466,6 +491,9 @@ function EconomyService.buyPet(player: Player, petId: string): (boolean, string)
 	end
 	if not pet then
 		return false, "Mascota inválida"
+	end
+	if not Events.petAvailable(pet, currentEvent()) then
+		return false, `{pet.Name} solo está disponible durante su evento`
 	end
 	if isRateLimited(player) then
 		return false, "Espera un momento"
@@ -635,6 +663,7 @@ function EconomyService.start()
 	openAchievementsEvent = Remotes.getOrCreateEvent("OpenAchievements")
 	openDailyEvent = Remotes.getOrCreateEvent("OpenDaily")
 	openStreakEvent = Remotes.getOrCreateEvent("OpenStreak")
+	openEventEvent = Remotes.getOrCreateEvent("OpenEvent")
 
 	local buyUpgradeFunction = Remotes.getOrCreateFunction("BuyUpgrade")
 	buyUpgradeFunction.OnServerInvoke = function(player: Player, upgradeId: any): (boolean, string)

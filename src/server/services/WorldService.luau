@@ -268,6 +268,19 @@ local function buildPlaza(parent: Instance)
 		end
 	)
 
+	createPad(
+		parent,
+		"EventPad",
+		Vector3.new(9, 0.5, 32),
+		Vector3.new(7, 1, 7),
+		Color3.fromRGB(235, 90, 90),
+		"EVENTO",
+		"Abrir evento del día",
+		function(player)
+			EconomyService.openEvent(player)
+		end
+	)
+
 	for zoneIndex, zone in Config.Zones do
 		local costText = if zone.UnlockCost <= 0 then "Gratis" else `Desbloquear: ${zone.UnlockCost}`
 		local x = -27 + (zoneIndex - 1) * 18

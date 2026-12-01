@@ -18,6 +18,16 @@ export type Pet = {
 	Rarity: string,
 	Multiplier: number,
 	Cost: number,
+	EventId: string?,
+}
+
+export type GameEvent = {
+	Id: string,
+	Name: string,
+	Description: string,
+	Kind: string,
+	Multiplier: number,
+	PetId: string?,
 }
 
 export type Achievement = {
@@ -100,6 +110,7 @@ export type Config = {
 	Streak: {
 		Rewards: { number },
 	},
+	Events: { GameEvent },
 	Zones: { Zone },
 	Data: {
 		StoreName: string,
@@ -110,7 +121,7 @@ export type Config = {
 local Config: Config = {
 	Game = {
 		Name = "Robloxdamian",
-		Version = "0.8.0",
+		Version = "0.9.0",
 	},
 	Logging = {
 		MinLevel = "Info",
@@ -167,6 +178,14 @@ local Config: Config = {
 		{ Id = "cat", Name = "Gato", Rarity = "Raro", Multiplier = 1.5, Cost = 25000 },
 		{ Id = "dragon", Name = "Dragón", Rarity = "Épico", Multiplier = 2, Cost = 150000 },
 		{ Id = "phoenix", Name = "Fénix", Rarity = "Legendario", Multiplier = 3, Cost = 1000000 },
+		{
+			Id = "unicorn",
+			Name = "Unicornio",
+			Rarity = "Limitado",
+			Multiplier = 2.5,
+			Cost = 500000,
+			EventId = "unicorn_event",
+		},
 	},
 	Achievements = {
 		{
@@ -298,6 +317,37 @@ local Config: Config = {
 	Streak = {
 		-- Recompensa por día consecutivo; al pasar de 7 vuelve al día 1.
 		Rewards = { 500, 1000, 2000, 3500, 6000, 10000, 20000 },
+	},
+	Events = {
+		{
+			Id = "gold_rush",
+			Name = "Fiebre del oro",
+			Description = "Las ventas pagan x2 durante todo el día",
+			Kind = "sell",
+			Multiplier = 2,
+		},
+		{
+			Id = "rich_vein",
+			Name = "Veta rica",
+			Description = "Minar da el doble de mineral durante todo el día",
+			Kind = "ore",
+			Multiplier = 2,
+		},
+		{
+			Id = "unicorn_event",
+			Name = "Unicornio salvaje",
+			Description = "Mascota limitada disponible solo hoy",
+			Kind = "pet",
+			Multiplier = 1,
+			PetId = "unicorn",
+		},
+		{
+			Id = "calm_day",
+			Name = "Día tranquilo",
+			Description = "Sin bonus hoy: buen momento para renacer",
+			Kind = "none",
+			Multiplier = 1,
+		},
 	},
 	Zones = {
 		{ Name = "Cantera", OreValue = 5, UnlockCost = 0 },

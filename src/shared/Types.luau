@@ -19,6 +19,16 @@ export type LoginStreak = {
 	best: number,
 }
 
+--- Evento temporal activo.
+export type GameEvent = {
+	Id: string,
+	Name: string,
+	Description: string,
+	Kind: string,
+	Multiplier: number,
+	PetId: string?,
+}
+
 --- Lo que el servidor envía al cliente para pintar el HUD.
 export type StatePayload = {
 	cash: number,
@@ -38,6 +48,7 @@ export type StatePayload = {
 	achievements: { string },
 	daily: DailyProgress,
 	login: LoginStreak,
+	event: GameEvent,
 	multiplier: number,
 	message: string?,
 }

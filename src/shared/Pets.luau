@@ -7,6 +7,7 @@ export type PetDef = {
 	Rarity: string,
 	Multiplier: number,
 	Cost: number,
+	EventId: string?,
 }
 
 local Pets = {}
