@@ -19,6 +19,17 @@ export type LoginStreak = {
 	best: number,
 }
 
+--- Progreso de las misiones semanales del jugador.
+export type WeeklyProgress = {
+	week: number,
+	mined: number,
+	sold: number,
+	earned: number,
+	rebirths: number,
+	zones: number,
+	claimed: { string },
+}
+
 --- Evento temporal activo.
 export type GameEvent = {
 	Id: string,
@@ -47,6 +58,7 @@ export type StatePayload = {
 	unlockedZones: { number },
 	achievements: { string },
 	daily: DailyProgress,
+	weekly: WeeklyProgress,
 	login: LoginStreak,
 	event: GameEvent,
 	multiplier: number,

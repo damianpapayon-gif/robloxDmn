@@ -11,6 +11,7 @@ local Pets = require("../src/shared/Pets")
 local PlayerData = require("../src/shared/PlayerData")
 local Streaks = require("../src/shared/Streaks")
 local Table = require("../src/shared/Table")
+local Weeklies = require("../src/shared/Weeklies")
 
 local passed = 0
 local failed = 0
@@ -454,6 +455,91 @@ test("Events.secondsLeft cuenta hasta medianoche UTC", function()
 	assert(Events.secondsLeft(86400 * 3 + 1) == 86399)
 end)
 
+test("Config define misiones semanales válidas", function()
+	assert(Config.Weekly.Count > 0)
+	assert(#Config.Weekly.Missions >= Config.Weekly.Count)
+
+	local validStats: { [string]: boolean } = {
+		mined = true,
+		sold = true,
+		earned = true,
+		rebirths = true,
+		zones = true,
+	}
+
+	local seen: { [string]: boolean } = {}
+	for _, mission in Config.Weekly.Missions do
+		assert(type(mission.Id) == "string" and #mission.Id > 0)
+		assert(not seen[mission.Id], `misión semanal repetida: {mission.Id}`)
+		seen[mission.Id] = true
+		assert(type(mission.Name) == "string" and #mission.Name > 0)
+		assert(mission.Goal > 0)
+		assert(mission.Reward > 0)
+		assert(validStats[mission.Stat], `estadística desconocida: {mission.Stat}`)
+	end
+end)
+
+test("Weeklies.currentWeek empieza en lunes UTC", function()
+	assert(Weeklies.currentWeek(0) == 0)
+	assert(Weeklies.currentWeek(345599) == 0)
+	assert(Weeklies.currentWeek(345600) == 1)
+	assert(Weeklies.currentWeek(950400) == 2)
+end)
+
+test("Weeklies.secondsLeft cuenta hasta el lunes", function()
+	assert(Weeklies.secondsLeft(345599) == 1)
+	assert(Weeklies.secondsLeft(345600) == 604800)
+	assert(Weeklies.secondsLeft(345600 + 3600) == 604800 - 3600)
+end)
+
+test("Weeklies.ensureFresh reinicia al cambiar de semana", function()
+	local progress = Weeklies.fresh(1)
+	progress.mined = 10
+	progress.claimed = { "a" }
+
+	local same = Weeklies.ensureFresh(progress, 1)
+	assert(same.mined == 10)
+	assert(#same.claimed == 1)
+
+	local reset = Weeklies.ensureFresh(progress, 2)
+	assert(reset.week == 2)
+	assert(reset.mined == 0)
+	assert(#reset.claimed == 0)
+end)
+
+test("Weeklies.missionsForWeek es determinista y sin repetidos", function()
+	local first = Weeklies.missionsForWeek(Config.Weekly.Missions, Config.Weekly.Count, 500)
+	local second = Weeklies.missionsForWeek(Config.Weekly.Missions, Config.Weekly.Count, 500)
+	assert(#first == Config.Weekly.Count)
+
+	local seen: { [string]: boolean } = {}
+	for index, mission in first do
+		assert(second[index].Id == mission.Id)
+		assert(not seen[mission.Id], `misión duplicada en la semana: {mission.Id}`)
+		seen[mission.Id] = true
+	end
+end)
+
+test("Weeklies mide progreso y completado", function()
+	local progress = Weeklies.fresh(1)
+	progress.mined = 30
+	progress.sold = 10
+	progress.earned = 500
+	progress.rebirths = 1
+	progress.zones = 2
+
+	local mined: Weeklies.Mission = { Id = "m", Name = "M", Description = "", Stat = "mined", Goal = 25, Reward = 1 }
+	local sold: Weeklies.Mission = { Id = "s", Name = "S", Description = "", Stat = "sold", Goal = 50, Reward = 1 }
+
+	assert(Weeklies.valueOf(mined, progress) == 30)
+	assert(Weeklies.isComplete(mined, progress))
+	assert(Weeklies.valueOf(sold, progress) == 10)
+	assert(not Weeklies.isComplete(sold, progress))
+	assert(
+		Weeklies.valueOf({ Id = "x", Name = "X", Description = "", Stat = "otra", Goal = 1, Reward = 1 }, progress) == 0
+	)
+end)
+
 test("Config define efectos y sonidos", function()
 	assert(type(Config.Fx.Enabled) == "boolean")
 	for name, soundId in Config.Fx.Sounds do
@@ -523,6 +609,9 @@ test("PlayerData.defaults crea una partida nueva válida", function()
 	assert(data.login.streak == 0)
 	assert(data.login.lastDay == 0)
 	assert(data.login.best == 0)
+	assert(data.weekly.week == 0)
+	assert(data.weekly.mined == 0)
+	assert(#data.weekly.claimed == 0)
 	assert(data.unlockedZones[1] == 1)
 	assert(#data.unlockedZones == 1)
 	assert(data.totalMined == 0)
@@ -631,6 +720,35 @@ test("PlayerData.sanitize crea la racha si falta", function()
 	assert(data.login.streak == 0)
 	assert(data.login.lastDay == 0)
 	assert(data.login.best == 0)
+end)
+
+test("PlayerData.sanitize sanea el progreso semanal", function()
+	local data = PlayerData.sanitize({
+		weekly = {
+			week = 900,
+			mined = 15.9,
+			sold = -1,
+			earned = "60",
+			rebirths = 2,
+			zones = 1,
+			claimed = { "a", "a", "z", 9 },
+		},
+	}, #Config.Zones, nil, nil, nil, { "a", "b" })
+	assert(data.weekly.week == 900)
+	assert(data.weekly.mined == 15)
+	assert(data.weekly.sold == 0)
+	assert(data.weekly.earned == 60)
+	assert(data.weekly.rebirths == 2)
+	assert(data.weekly.zones == 1)
+	assert(#data.weekly.claimed == 1)
+	assert(data.weekly.claimed[1] == "a")
+end)
+
+test("PlayerData.sanitize crea progreso semanal si falta", function()
+	local data = PlayerData.sanitize({ weekly = 5 }, #Config.Zones)
+	assert(data.weekly.week == 0)
+	assert(data.weekly.mined == 0)
+	assert(#data.weekly.claimed == 0)
 end)
 
 test("PlayerData.sanitize limpia zonas inválidas", function()

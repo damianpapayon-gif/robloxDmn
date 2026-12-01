@@ -18,6 +18,7 @@ local PlayerData = require(Shared:WaitForChild("PlayerData"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local Streaks = require(Shared:WaitForChild("Streaks"))
 local Types = require(Shared:WaitForChild("Types"))
+local Weeklies = require(Shared:WaitForChild("Weeklies"))
 
 local DataService = require(script.Parent.DataService)
 local FxService = require(script.Parent.FxService)
@@ -41,6 +42,7 @@ local openAchievementsEvent: RemoteEvent? = nil
 local openDailyEvent: RemoteEvent? = nil
 local openStreakEvent: RemoteEvent? = nil
 local openEventEvent: RemoteEvent? = nil
+local openWeeklyEvent: RemoteEvent? = nil
 
 local function totalOre(player: Player): number
 	local zones = oreByZone[player]
@@ -66,6 +68,13 @@ local function ensureDaily(data: PlayerData.PlayerData): PlayerData.DailyProgres
 	return data.daily
 end
 
+--- Devuelve el progreso semanal actual (lo reinicia si cambió la semana).
+local function ensureWeekly(data: PlayerData.PlayerData): PlayerData.WeeklyProgress
+	local week = Weeklies.currentWeek(os.time())
+	data.weekly = Weeklies.ensureFresh(data.weekly, week)
+	return data.weekly
+end
+
 --- Evento temporal activo hoy (determinista por día UTC).
 local function currentEvent(): Events.Event
 	local today = Dailies.today(os.time())
@@ -86,6 +95,7 @@ local function pushState(player: Player, message: string?)
 	end
 
 	ensureDaily(data)
+	ensureWeekly(data)
 	local petMultiplier = petMultiplierFor(data)
 	local payload: Types.StatePayload = {
 		cash = data.cash,
@@ -104,6 +114,7 @@ local function pushState(player: Player, message: string?)
 		unlockedZones = data.unlockedZones,
 		achievements = data.achievements,
 		daily = data.daily,
+		weekly = data.weekly,
 		login = data.login,
 		event = currentEvent(),
 		multiplier = Economy.rebirthMultiplier(data.rebirths, Config.Rebirth) * petMultiplier,
@@ -259,6 +270,7 @@ local function addOreInternal(player: Player, zoneIndex: number, amount: number,
 	zones[zoneIndex] = (zones[zoneIndex] or 0) + added
 	data.totalMined += added
 	ensureDaily(data).mined += added
+	ensureWeekly(data).mined += added
 	pushState(player, if quiet then nil else `+{added} mineral`)
 	checkAchievements(player)
 	return true
@@ -307,6 +319,10 @@ function EconomyService.sell(player: Player): number
 	local daily = ensureDaily(data)
 	daily.sold += sold
 	daily.earned += earned
+
+	local weekly = ensureWeekly(data)
+	weekly.sold += sold
+	weekly.earned += earned
 
 	if earned > 0 then
 		local position = characterPosition(player)
@@ -442,6 +458,13 @@ function EconomyService.openEvent(player: Player)
 	end
 end
 
+--- Abre el panel de misiones semanales (lo llama el pad violeta).
+function EconomyService.openWeekly(player: Player)
+	if openWeeklyEvent then
+		openWeeklyEvent:FireClient(player)
+	end
+end
+
 --- Reclama la recompensa de una misión diaria completada.
 function EconomyService.claimDaily(player: Player, missionId: string): (boolean, string)
 	local data = DataService.getData(player)
@@ -478,6 +501,46 @@ function EconomyService.claimDaily(player: Player, missionId: string): (boolean,
 	soundAtPlayer(player, Config.Fx.Sounds.Sell, 0.6)
 
 	local message = `¡{mission.Name}! +${mission.Reward}`
+	pushState(player, message)
+	return true, message
+end
+
+--- Reclama la recompensa de una misión semanal completada.
+function EconomyService.claimWeekly(player: Player, missionId: string): (boolean, string)
+	local data = DataService.getData(player)
+	if not data then
+		return false, "Cargando tus datos..."
+	end
+	if isRateLimited(player) then
+		return false, "Espera un momento"
+	end
+
+	local weekly = ensureWeekly(data)
+	local missions = Weeklies.missionsForWeek(Config.Weekly.Missions, Config.Weekly.Count, weekly.week)
+	local mission: Weeklies.Mission? = nil
+	for _, candidate in missions do
+		if candidate.Id == missionId then
+			mission = candidate
+			break
+		end
+	end
+	if not mission then
+		return false, "Misión no disponible esta semana"
+	end
+	if table.find(weekly.claimed, missionId) then
+		return false, "Recompensa ya reclamada"
+	end
+	if not Weeklies.isComplete(mission, weekly) then
+		return false, "Misión sin completar"
+	end
+
+	table.insert(weekly.claimed, missionId)
+	data.cash += mission.Reward
+
+	burstAtPlayer(player, Color3.fromRGB(180, 140, 255), 30)
+	soundAtPlayer(player, Config.Fx.Sounds.Rebirth, 0.5)
+
+	local message = `¡Semanal {mission.Name}! +${mission.Reward}`
 	pushState(player, message)
 	return true, message
 end
@@ -578,6 +641,7 @@ function EconomyService.enterZone(player: Player, zoneIndex: number): boolean
 	table.insert(data.unlockedZones, zoneIndex)
 	table.sort(data.unlockedZones)
 	ensureDaily(data).zones += 1
+	ensureWeekly(data).zones += 1
 
 	burstAtPlayer(player, Color3.fromRGB(120, 200, 220), 14)
 	soundAtPlayer(player, Config.Fx.Sounds.Upgrade, 0.4)
@@ -604,6 +668,7 @@ function EconomyService.rebirth(player: Player): boolean
 	data.level = 1
 	data.rebirths += 1
 	ensureDaily(data).rebirths += 1
+	ensureWeekly(data).rebirths += 1
 	oreByZone[player] = {}
 
 	local multiplier = Economy.rebirthMultiplier(data.rebirths, Config.Rebirth)
@@ -664,6 +729,7 @@ function EconomyService.start()
 	openDailyEvent = Remotes.getOrCreateEvent("OpenDaily")
 	openStreakEvent = Remotes.getOrCreateEvent("OpenStreak")
 	openEventEvent = Remotes.getOrCreateEvent("OpenEvent")
+	openWeeklyEvent = Remotes.getOrCreateEvent("OpenWeekly")
 
 	local buyUpgradeFunction = Remotes.getOrCreateFunction("BuyUpgrade")
 	buyUpgradeFunction.OnServerInvoke = function(player: Player, upgradeId: any): (boolean, string)
@@ -693,6 +759,14 @@ function EconomyService.start()
 			return false, "Misión inválida"
 		end
 		return EconomyService.claimDaily(player, missionId)
+	end
+
+	local weeklyActionFunction = Remotes.getOrCreateFunction("WeeklyAction")
+	weeklyActionFunction.OnServerInvoke = function(player: Player, missionId: any): (boolean, string)
+		if type(missionId) ~= "string" then
+			return false, "Misión inválida"
+		end
+		return EconomyService.claimWeekly(player, missionId)
 	end
 
 	readyEvent.OnServerEvent:Connect(function(player)

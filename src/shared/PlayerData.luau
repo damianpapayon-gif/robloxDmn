@@ -18,6 +18,16 @@ export type LoginStreak = {
 	best: number,
 }
 
+export type WeeklyProgress = {
+	week: number,
+	mined: number,
+	sold: number,
+	earned: number,
+	rebirths: number,
+	zones: number,
+	claimed: { string },
+}
+
 export type PlayerData = {
 	cash: number,
 	level: number,
@@ -28,6 +38,7 @@ export type PlayerData = {
 	equippedPet: string,
 	achievements: { string },
 	daily: DailyProgress,
+	weekly: WeeklyProgress,
 	login: LoginStreak,
 	unlockedZones: { number },
 	totalMined: number,
@@ -61,6 +72,15 @@ function PlayerData.defaults(): PlayerData
 			streak = 0,
 			lastDay = 0,
 			best = 0,
+		},
+		weekly = {
+			week = 0,
+			mined = 0,
+			sold = 0,
+			earned = 0,
+			rebirths = 0,
+			zones = 0,
+			claimed = {},
 		},
 		unlockedZones = { 1 },
 		totalMined = 0,
@@ -121,6 +141,20 @@ local function sanitizeDaily(raw: any, missionIds: { string }?): DailyProgress
 	}
 end
 
+local function sanitizeWeekly(raw: any, missionIds: { string }?): WeeklyProgress
+	local data: any = if type(raw) == "table" then raw else {}
+
+	return {
+		week = sanitizeNumber(data.week, 0, 0),
+		mined = sanitizeNumber(data.mined, 0, 0),
+		sold = sanitizeNumber(data.sold, 0, 0),
+		earned = sanitizeNumber(data.earned, 0, 0),
+		rebirths = sanitizeNumber(data.rebirths, 0, 0),
+		zones = sanitizeNumber(data.zones, 0, 0),
+		claimed = sanitizeIds(data.claimed, missionIds),
+	}
+end
+
 local function sanitizeLogin(raw: any): LoginStreak
 	local data: any = if type(raw) == "table" then raw else {}
 	local streak = sanitizeNumber(data.streak, 0, 0)
@@ -158,7 +192,8 @@ function PlayerData.sanitize(
 	zoneCount: number,
 	petIds: { string }?,
 	achievementIds: { string }?,
-	dailyMissionIds: { string }?
+	dailyMissionIds: { string }?,
+	weeklyMissionIds: { string }?
 ): PlayerData
 	local defaults = PlayerData.defaults()
 	local data: any = if type(raw) == "table" then raw else {}
@@ -174,6 +209,7 @@ function PlayerData.sanitize(
 		equippedPet = sanitizeEquipped(data.equippedPet, ownedPets),
 		achievements = sanitizeIds(data.achievements, achievementIds),
 		daily = sanitizeDaily(data.daily, dailyMissionIds),
+		weekly = sanitizeWeekly(data.weekly, weeklyMissionIds),
 		login = sanitizeLogin(data.login),
 		unlockedZones = sanitizeZones(data.unlockedZones, zoneCount),
 		totalMined = sanitizeNumber(data.totalMined, defaults.totalMined, 0),

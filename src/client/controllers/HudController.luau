@@ -13,6 +13,7 @@ local Logger = require(Shared:WaitForChild("Logger"))
 local Pets = require(Shared:WaitForChild("Pets"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local Types = require(Shared:WaitForChild("Types"))
+local Weeklies = require(Shared:WaitForChild("Weeklies"))
 
 local log = Logger.new("HudController")
 
@@ -63,7 +64,7 @@ function HudController.start()
 	local panel = Instance.new("Frame")
 	panel.Name = "Stats"
 	panel.Position = UDim2.fromOffset(16, 16)
-	panel.Size = UDim2.fromOffset(280, 222)
+	panel.Size = UDim2.fromOffset(280, 250)
 	panel.BackgroundColor3 = Color3.fromRGB(18, 20, 28)
 	panel.BackgroundTransparency = 0.15
 	panel.BorderSizePixel = 0
@@ -108,18 +109,27 @@ function HudController.start()
 	)
 	local eventLabel =
 		addLabel(panel, "Event", "Evento: ninguno [T]", 15, Color3.fromRGB(255, 140, 140), 7, Enum.Font.GothamMedium)
+	local weeklyLabel = addLabel(
+		panel,
+		"Weekly",
+		"Semanal: 0/3 listas [Y]",
+		15,
+		Color3.fromRGB(190, 160, 255),
+		8,
+		Enum.Font.GothamMedium
+	)
 
 	local hint = Instance.new("TextLabel")
 	hint.Name = "Hint"
 	hint.AnchorPoint = Vector2.new(0.5, 1)
 	hint.Position = UDim2.new(0.5, 0, 1, -14)
-	hint.Size = UDim2.fromOffset(680, 38)
+	hint.Size = UDim2.fromOffset(780, 38)
 	hint.BackgroundTransparency = 1
 	hint.Font = Enum.Font.GothamMedium
 	hint.Text =
-		"E: minar · Verde: vender · Azul/B: tienda · M: mascotas · L: logros\nK: misiones · R: racha · T: evento · Morado: rebirth · Portales: zonas"
+		"E: minar · Verde: vender · Azul/B: tienda · M: mascotas · L: logros\nK: misiones · Y: semanal · R: racha · T: evento · Morado: rebirth · Portales: zonas"
 	hint.TextColor3 = Color3.fromRGB(235, 235, 235)
-	hint.TextSize = 15
+	hint.TextSize = 14
 	hint.TextStrokeTransparency = 0.6
 	hint.Parent = screenGui
 
@@ -165,6 +175,16 @@ function HudController.start()
 		petLabel.Text = if equipped then `Mascota: {equipped.Name} x{equipped.Multiplier}` else "Mascota: ninguna [M]"
 		streakLabel.Text = `Racha: {payload.login.streak} días · récord {payload.login.best} [R]`
 		eventLabel.Text = `Evento: {payload.event.Name} [T]`
+
+		local weeklyMissions =
+			Weeklies.missionsForWeek(Config.Weekly.Missions, Config.Weekly.Count, payload.weekly.week)
+		local weeklyDone = 0
+		for _, mission in weeklyMissions do
+			if table.find(payload.weekly.claimed, mission.Id) then
+				weeklyDone += 1
+			end
+		end
+		weeklyLabel.Text = `Semanal: {weeklyDone}/{#weeklyMissions} listas [Y]`
 
 		if payload.message and #payload.message > 0 then
 			showToast(payload.message)

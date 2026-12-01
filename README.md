@@ -32,11 +32,11 @@ Plugin de Studio: `%LOCALAPPDATA%\Roblox\Plugins\Rojo.rbxm`.
 3. En VS Code, ejecuta la tarea **Rojo: Serve (sync con Studio)** (`Ctrl+Shift+B` o
    *Terminal → Run Task*).
 4. En Studio: pestaña **Plugins** → **Rojo** → **Connect** (`localhost:34872`).
-5. Pulsa **Play** en Studio. Verás en la consola `[Server][Info] Iniciando Robloxdamian v0.9.0`.
+5. Pulsa **Play** en Studio. Verás en la consola `[Server][Info] Iniciando Robloxdamian v0.10.0`.
 
 A partir de ahí, cada archivo que guardes en `src/` se aplica al instante en Studio.
 
-## Prototipo jugable (v0.9.0)
+## Prototipo jugable (v0.10.0)
 
 Loop: **minar → vender → mejorar en la tienda → equipar mascotas → desbloquear zonas → renacer**.
 
@@ -51,16 +51,17 @@ Loop: **minar → vender → mejorar en la tienda → equipar mascotas → desbl
 - **Pad celeste (MISIONES)**: abre las misiones diarias (también con la tecla **K**).
 - **Pad naranja (RACHA)**: abre la racha diaria (también con la tecla **R**).
 - **Pad rojo (EVENTO)**: abre el evento del día (también con la tecla **T**).
+- **Pad violeta (SEMANAL)**: abre las misiones semanales (también con la tecla **Y**).
 - **Pad morado (REBIRTH)**: reinicia cash y mochila a cambio de +0.5x de venta
   permanente. Las zonas desbloqueadas y las mascotas se conservan.
 - **Portales**: teletransportan a cada zona; si está bloqueada, la compran con cash.
-- HUD con cash, mineral/capacidad, nivel, rebirth, mascota, racha, evento y avisos.
+- HUD con cash, mineral/capacidad, nivel, rebirth, mascota, racha, evento, semanal y avisos.
 - **Efectos**: chispas al minar/vender/mejorar, "+cash" flotante, sonidos y aviso de
   rebirth (se puede apagar en `Config.Fx`).
 - Todo autoritativo en el servidor: el cliente solo pinta el estado.
 - **Datos persistentes** con ProfileStore: cash, nivel, rebirths, mejoras, mascotas,
-  logros, misiones diarias, racha, zonas desbloqueadas y estadísticas se guardan
-  automáticamente (sesión bloqueada, reintentos y guardado al salir).
+  logros, misiones diarias y semanales, racha, zonas desbloqueadas y estadísticas se
+  guardan automáticamente (sesión bloqueada, reintentos y guardado al salir).
 
 ### Tienda de mejoras
 
@@ -130,6 +131,25 @@ recompensas se reclaman manualmente desde el panel (**pad celeste** o tecla **K*
 
 El progreso diario se guarda en el perfil y solo se reinicia cuando cambia el día.
 
+### Misiones semanales
+
+Cada lunes (UTC) se eligen **3 retos** de un pool de 8, iguales para todos los
+jugadores. Son objetivos más largos y pagan recompensas mucho mayores. Se reclaman
+desde el panel (**pad violeta** o tecla **Y**).
+
+| Misión | Objetivo | Recompensa |
+| --- | --- | --- |
+| Minero semanal | Mina 1.000 minerales | 50.000 $ |
+| Turno épico | Mina 3.000 minerales | 120.000 $ |
+| Mayorista semanal | Vende 2.000 minerales | 75.000 $ |
+| Rey del mercado | Vende 5.000 minerales | 200.000 $ |
+| Caja fuerte | Gana 250.000 $ vendiendo | 100.000 $ |
+| Magnate | Gana 1.000.000 $ vendiendo | 300.000 $ |
+| Renacer x3 | Haz 3 rebirths esta semana | 150.000 $ |
+| Cartógrafo | Desbloquea 2 zonas esta semana | 120.000 $ |
+
+El panel muestra la cuenta atrás hasta el próximo lunes y el progreso de cada reto.
+
 ### Racha diaria
 
 Cada día que entras (UTC) la racha sube un día y se paga una recompensa automática.
@@ -194,10 +214,18 @@ Ese archivo es el juego completo compilado.
 2. En Studio: Plugins → Rojo → **Connect**.
 3. **Play**.
 
+### Publicar en Roblox
+
+1. Abre `build/game.rbxlx` en Studio.
+2. **Archivo → Publicar en Roblox como...** y elige (o crea) la experiencia.
+3. En **Game Settings → Security**, activa **Enable Studio Access to API Services**
+   para que el DataStore real funcione.
+4. Publica y prueba desde la página del juego en Roblox.
+
 ## Siguientes pasos sugeridos
 
-1. **Misiones semanales**: retos más largos con recompensas grandes.
-2. **Mascotas**: huevos, rarezas al azar y fusión de mascotas repetidas.
+1. **Huevos y fusión de mascotas**: rarezas al azar y combinar repetidas.
+2. **Logros de prestigio**: recompensas permanentes por hitos muy altos.
 3. **Balance**: curvas de precio/coste en `Config.Economy`, `Config.Shop`, `Config.Pets` y `Config.Rebirth`.
 4. **Analytics**: registrar sesiones/ingresos con algodev o GameAnalytics.
 
@@ -205,9 +233,9 @@ Ese archivo es el juego completo compilado.
 
 ```
 src/
-  shared/            Config · Economy · Pets · Achievements · Dailies · Streaks · Events · PlayerData · Remotes · Types
+  shared/            Config · Economy · Pets · Achievements · Dailies · Weeklies · Streaks · Events · PlayerData · Remotes · Types
   server/            init.server.luau + services/ (Fx, Data, Player, Economy, World)
-  client/            init.client.luau + controllers/ (Hud, Shop, Pet, Achievement, Daily, Streak, Event)
+  client/            init.client.luau + controllers/ (Hud, Shop, Pet, Achievement, Daily, Weekly, Streak, Event)
 tests/               Tests con Lune (lógica pura)
 scripts/check.ps1    Chequeo completo: formato, lint, tipos, build y tests
 default.project.json Mapa carpeta -> jerarquía de Roblox

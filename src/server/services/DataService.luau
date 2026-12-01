@@ -39,6 +39,11 @@ for _, mission in Config.Daily.Missions do
 	table.insert(dailyMissionIds, mission.Id)
 end
 
+local weeklyMissionIds: { string } = {}
+for _, mission in Config.Weekly.Missions do
+	table.insert(weeklyMissionIds, mission.Id)
+end
+
 local liveStore = ProfileStore.New(Config.Data.StoreName, PlayerData.defaults())
 local useMock = RunService:IsStudio() and Config.Data.UseMockInStudio
 local store = if useMock then liveStore.Mock else liveStore
@@ -81,7 +86,8 @@ local function loadProfile(player: Player)
 
 	profile:AddUserId(player.UserId)
 	profile:Reconcile()
-	profile.Data = PlayerData.sanitize(profile.Data, #Config.Zones, petIds, achievementIds, dailyMissionIds)
+	profile.Data =
+		PlayerData.sanitize(profile.Data, #Config.Zones, petIds, achievementIds, dailyMissionIds, weeklyMissionIds)
 
 	profile.OnSessionEnd:Connect(function()
 		profiles[player] = nil

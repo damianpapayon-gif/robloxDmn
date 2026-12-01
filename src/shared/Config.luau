@@ -48,6 +48,15 @@ export type DailyMission = {
 	Reward: number,
 }
 
+export type WeeklyMission = {
+	Id: string,
+	Name: string,
+	Description: string,
+	Stat: string,
+	Goal: number,
+	Reward: number,
+}
+
 export type Config = {
 	Game: {
 		Name: string,
@@ -107,6 +116,10 @@ export type Config = {
 		Count: number,
 		Missions: { DailyMission },
 	},
+	Weekly: {
+		Count: number,
+		Missions: { WeeklyMission },
+	},
 	Streak: {
 		Rewards: { number },
 	},
@@ -121,7 +134,7 @@ export type Config = {
 local Config: Config = {
 	Game = {
 		Name = "Robloxdamian",
-		Version = "0.9.0",
+		Version = "0.10.0",
 	},
 	Logging = {
 		MinLevel = "Info",
@@ -311,6 +324,75 @@ local Config: Config = {
 				Stat = "zones",
 				Goal = 1,
 				Reward = 3000,
+			},
+		},
+	},
+	Weekly = {
+		Count = 3,
+		Missions = {
+			{
+				Id = "mine_1000",
+				Name = "Minero semanal",
+				Description = "Mina 1.000 minerales",
+				Stat = "mined",
+				Goal = 1000,
+				Reward = 50000,
+			},
+			{
+				Id = "mine_3000",
+				Name = "Turno épico",
+				Description = "Mina 3.000 minerales",
+				Stat = "mined",
+				Goal = 3000,
+				Reward = 120000,
+			},
+			{
+				Id = "sell_2000",
+				Name = "Mayorista semanal",
+				Description = "Vende 2.000 minerales",
+				Stat = "sold",
+				Goal = 2000,
+				Reward = 75000,
+			},
+			{
+				Id = "earn_250k",
+				Name = "Caja fuerte",
+				Description = "Gana 250.000 $ vendiendo",
+				Stat = "earned",
+				Goal = 250000,
+				Reward = 100000,
+			},
+			{
+				Id = "earn_1m",
+				Name = "Magnate",
+				Description = "Gana 1.000.000 $ vendiendo",
+				Stat = "earned",
+				Goal = 1000000,
+				Reward = 300000,
+			},
+			{
+				Id = "rebirth_3",
+				Name = "Renacer x3",
+				Description = "Haz 3 rebirths esta semana",
+				Stat = "rebirths",
+				Goal = 3,
+				Reward = 150000,
+			},
+			{
+				Id = "zones_2",
+				Name = "Cartógrafo",
+				Description = "Desbloquea 2 zonas esta semana",
+				Stat = "zones",
+				Goal = 2,
+				Reward = 120000,
+			},
+			{
+				Id = "sell_5000",
+				Name = "Rey del mercado",
+				Description = "Vende 5.000 minerales",
+				Stat = "sold",
+				Goal = 5000,
+				Reward = 200000,
 			},
 		},
 	},
