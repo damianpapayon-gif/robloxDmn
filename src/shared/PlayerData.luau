@@ -5,6 +5,8 @@
 export type PlayerData = {
 	cash: number,
 	level: number,
+	rebirths: number,
+	unlockedZones: { number },
 	totalMined: number,
 	totalSold: number,
 }
@@ -16,6 +18,8 @@ function PlayerData.defaults(): PlayerData
 	return {
 		cash = 0,
 		level = 1,
+		rebirths = 0,
+		unlockedZones = { 1 },
 		totalMined = 0,
 		totalSold = 0,
 	}
@@ -29,16 +33,34 @@ local function sanitizeNumber(value: any, fallback: number, minimum: number): nu
 	return math.max(math.floor(number), minimum)
 end
 
+local function sanitizeZones(raw: any, zoneCount: number): { number }
+	local seen: { [number]: boolean } = { [1] = true }
+	local result: { number } = { 1 }
+
+	if type(raw) == "table" then
+		for _, value in raw do
+			local index = tonumber(value)
+			if index and index == math.floor(index) and index >= 1 and index <= zoneCount and not seen[index] then
+				seen[index] = true
+				table.insert(result, index)
+			end
+		end
+	end
+
+	table.sort(result)
+	return result
+end
+
 --- Corrige datos corruptos o de versiones antiguas antes de usarlos.
-function PlayerData.sanitize(raw: any): PlayerData
+function PlayerData.sanitize(raw: any, zoneCount: number): PlayerData
 	local defaults = PlayerData.defaults()
 	local data: any = raw
 
-	local cash = sanitizeNumber(data.cash, defaults.cash, 0)
-	local level = sanitizeNumber(data.level, defaults.level, 1)
 	return {
-		cash = cash,
-		level = level,
+		cash = sanitizeNumber(data.cash, defaults.cash, 0),
+		level = sanitizeNumber(data.level, defaults.level, 1),
+		rebirths = sanitizeNumber(data.rebirths, defaults.rebirths, 0),
+		unlockedZones = sanitizeZones(data.unlockedZones, zoneCount),
 		totalMined = sanitizeNumber(data.totalMined, defaults.totalMined, 0),
 		totalSold = sanitizeNumber(data.totalSold, defaults.totalSold, 0),
 	}

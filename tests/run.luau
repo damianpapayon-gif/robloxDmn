@@ -38,6 +38,19 @@ test("Config está congelado", function()
 	assert(table.isfrozen(Config))
 end)
 
+test("Config define zonas jugables", function()
+	assert(#Config.Zones >= 1)
+	assert(Config.Zones[1].UnlockCost == 0)
+
+	local previousValue = 0
+	for index, zone in Config.Zones do
+		assert(type(zone.Name) == "string" and #zone.Name > 0, `zona {index} sin nombre`)
+		assert(zone.OreValue > previousValue, `zona {index} debe valer más que la anterior`)
+		assert(zone.UnlockCost >= 0)
+		previousValue = zone.OreValue
+	end
+end)
+
 test("deepFreeze congela recursivamente", function()
 	local data = Table.deepFreeze({ nested = { value = 1 } })
 	assert(table.isfrozen(data))
@@ -57,10 +70,12 @@ test("count cuenta claves de diccionarios", function()
 	assert(Table.count({}) == 0)
 end)
 
-test("sellValue respeta el valor por mineral", function()
-	assert(Economy.sellValue(0, Config.Economy) == 0)
-	assert(Economy.sellValue(-5, Config.Economy) == 0)
-	assert(Economy.sellValue(3, Config.Economy) == 3 * Config.Economy.OreValue)
+test("sellValue multiplica y redondea", function()
+	assert(Economy.sellValue(0, 5) == 0)
+	assert(Economy.sellValue(-5, 5) == 0)
+	assert(Economy.sellValue(3, 5) == 15)
+	assert(Economy.sellValue(3, 7.5) == 22)
+	assert(Economy.sellValue(5, 0) == 0)
 end)
 
 test("capacityForLevel crece con el nivel", function()
@@ -83,10 +98,24 @@ test("remainingSpace nunca es negativo", function()
 	assert(Economy.remainingSpace(15, 10) == 0)
 end)
 
+test("rebirthMultiplier crece con cada rebirth", function()
+	assert(Economy.rebirthMultiplier(0, Config.Rebirth) == 1)
+	assert(Economy.rebirthMultiplier(1, Config.Rebirth) == 1 + Config.Rebirth.MultiplierPerRebirth)
+	assert(Economy.rebirthMultiplier(4, Config.Rebirth) > Economy.rebirthMultiplier(2, Config.Rebirth))
+end)
+
+test("rebirthRequirement escala por rebirth", function()
+	assert(Economy.rebirthRequirement(0, Config.Rebirth) == Config.Rebirth.BaseRequirement)
+	assert(Economy.rebirthRequirement(1, Config.Rebirth) > Economy.rebirthRequirement(0, Config.Rebirth))
+end)
+
 test("PlayerData.defaults crea una partida nueva válida", function()
 	local data = PlayerData.defaults()
 	assert(data.cash == Config.Economy.StartingCash)
 	assert(data.level == 1)
+	assert(data.rebirths == 0)
+	assert(data.unlockedZones[1] == 1)
+	assert(#data.unlockedZones == 1)
 	assert(data.totalMined == 0)
 	assert(data.totalSold == 0)
 end)
@@ -97,7 +126,7 @@ test("PlayerData.sanitize corrige datos corruptos", function()
 		level = 0,
 		totalMined = "12",
 		totalSold = nil,
-	})
+	}, #Config.Zones)
 	assert(data.cash == 0)
 	assert(data.level == 1)
 	assert(data.totalMined == 12)
@@ -105,10 +134,26 @@ test("PlayerData.sanitize corrige datos corruptos", function()
 end)
 
 test("PlayerData.sanitize redondea decimales y NaN", function()
-	local data = PlayerData.sanitize({ cash = 10.9, level = 2.4, totalMined = 0 / 0 })
+	local data = PlayerData.sanitize({ cash = 10.9, level = 2.4, totalMined = 0 / 0 }, #Config.Zones)
 	assert(data.cash == 10)
 	assert(data.level == 2)
 	assert(data.totalMined == 0)
+end)
+
+test("PlayerData.sanitize limpia zonas inválidas", function()
+	local data = PlayerData.sanitize({
+		unlockedZones = { 1, 2, 2, 99, 0, -3, "3", 4.7 },
+	}, 4)
+	assert(#data.unlockedZones == 3)
+	assert(data.unlockedZones[1] == 1)
+	assert(data.unlockedZones[2] == 2)
+	assert(data.unlockedZones[3] == 3)
+end)
+
+test("PlayerData.sanitize garantiza la zona 1", function()
+	local data = PlayerData.sanitize({ unlockedZones = {} }, 4)
+	assert(#data.unlockedZones == 1)
+	assert(data.unlockedZones[1] == 1)
 end)
 
 print(`\n{passed} pasaron, {failed} fallaron`)

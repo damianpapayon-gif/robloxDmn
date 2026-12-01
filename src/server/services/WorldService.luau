@@ -1,6 +1,6 @@
 --!strict
--- Construye el mundo demo del prototipo: suelo, spawn, campo de minerales
--- y pads de venta/mejora. Todo por código para no depender de Studio.
+-- Construye el mundo demo: plaza (venta, mejora, rebirth), portales de zona
+-- y campos de minerales. Todo por código para no depender de Studio.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
@@ -20,7 +20,19 @@ local WorldService = {
 local ORE_ROWS = 4
 local ORE_COLUMNS = 5
 local ORE_SPACING = 9
-local ORE_FIELD_Z = -34
+local ZONE_START_Z = -30
+local ZONE_SPACING_Z = 90
+
+local ZONE_COLORS = {
+	Color3.fromRGB(110, 123, 139),
+	Color3.fromRGB(150, 110, 80),
+	Color3.fromRGB(200, 90, 50),
+	Color3.fromRGB(90, 200, 220),
+}
+
+local function zoneCenter(zoneIndex: number): Vector3
+	return Vector3.new(0, 1, ZONE_START_Z - (zoneIndex - 1) * ZONE_SPACING_Z)
+end
 
 local function createBasePart(parent: Instance, name: string, size: Vector3, position: Vector3): Part
 	local part = Instance.new("Part")
@@ -34,61 +46,82 @@ local function createBasePart(parent: Instance, name: string, size: Vector3, pos
 	return part
 end
 
+local function createLabel(parent: Instance, text: string, offsetY: number): BillboardGui
+	local billboard = Instance.new("BillboardGui")
+	billboard.Name = "Label"
+	billboard.Size = UDim2.fromOffset(220, 44)
+	billboard.StudsOffsetWorldSpace = Vector3.new(0, offsetY, 0)
+	billboard.AlwaysOnTop = true
+	billboard.Parent = parent
+
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.Text = text
+	label.TextColor3 = Color3.new(1, 1, 1)
+	label.TextStrokeTransparency = 0.4
+	label.TextScaled = true
+	label.Font = Enum.Font.GothamBold
+	label.Parent = billboard
+
+	return billboard
+end
+
+local function createPrompt(
+	parent: Instance,
+	actionText: string,
+	objectText: string,
+	holdDuration: number
+): ProximityPrompt
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = actionText
+	prompt.ObjectText = objectText
+	prompt.HoldDuration = holdDuration
+	prompt.MaxActivationDistance = 9
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = parent
+	return prompt
+end
+
 local function createPad(
 	parent: Instance,
 	name: string,
 	position: Vector3,
+	size: Vector3,
 	color: Color3,
 	label: string,
 	actionText: string,
 	onTriggered: (Player) -> ()
-)
-	local pad = createBasePart(parent, name, Vector3.new(9, 1, 9), position)
+): Part
+	local pad = createBasePart(parent, name, size, position)
 	pad.Material = Enum.Material.SmoothPlastic
 	pad.Color = color
 
-	local billboard = Instance.new("BillboardGui")
-	billboard.Name = "Label"
-	billboard.Size = UDim2.fromOffset(200, 44)
-	billboard.StudsOffsetWorldSpace = Vector3.new(0, 3.5, 0)
-	billboard.AlwaysOnTop = true
-	billboard.Parent = pad
-
-	local text = Instance.new("TextLabel")
-	text.Size = UDim2.fromScale(1, 1)
-	text.BackgroundTransparency = 1
-	text.Text = label
-	text.TextColor3 = Color3.new(1, 1, 1)
-	text.TextStrokeTransparency = 0.4
-	text.TextScaled = true
-	text.Font = Enum.Font.GothamBold
-	text.Parent = billboard
-
-	local prompt = Instance.new("ProximityPrompt")
-	prompt.ActionText = actionText
-	prompt.ObjectText = label
-	prompt.HoldDuration = 0
-	prompt.MaxActivationDistance = 9
-	prompt.RequiresLineOfSight = false
-	prompt.Parent = pad
-
-	prompt.Triggered:Connect(onTriggered)
+	createLabel(pad, label, size.Y / 2 + 2.5)
+	createPrompt(pad, actionText, label, 0).Triggered:Connect(onTriggered)
 	return pad
 end
 
-local function createOre(parent: Instance, position: Vector3, index: number)
-	local ore = createBasePart(parent, `Ore{index}`, Vector3.new(3, 2, 3), position)
+local function teleportPlayer(player: Player, position: Vector3)
+	local character = player.Character
+	if not character then
+		return
+	end
+	character:PivotTo(CFrame.new(position))
+end
+
+local function createOre(parent: Instance, position: Vector3, zoneIndex: number, oreIndex: number)
+	local zone = Config.Zones[zoneIndex]
+	if not zone then
+		return
+	end
+
+	local ore = createBasePart(parent, `Ore{zoneIndex}_{oreIndex}`, Vector3.new(3, 2, 3), position)
 	ore.Material = Enum.Material.Slate
-	ore.Color = Color3.fromRGB(64, 76, 92)
+	ore.Color = ZONE_COLORS[zoneIndex] or ZONE_COLORS[1]
 	ore.CanCollide = false
 
-	local prompt = Instance.new("ProximityPrompt")
-	prompt.ActionText = "Minar"
-	prompt.ObjectText = "Mineral"
-	prompt.HoldDuration = 0.35
-	prompt.MaxActivationDistance = 9
-	prompt.RequiresLineOfSight = false
-	prompt.Parent = ore
+	local prompt = createPrompt(ore, "Minar", `{zone.Name} (+${zone.OreValue})`, 0.35)
 
 	type OreEntry = { active: boolean }
 	local entry: OreEntry = { active = true }
@@ -97,7 +130,7 @@ local function createOre(parent: Instance, position: Vector3, index: number)
 		if not entry.active then
 			return
 		end
-		if not EconomyService.addOre(player, 1) then
+		if not EconomyService.addOre(player, zoneIndex, 1) then
 			return
 		end
 
@@ -116,14 +149,83 @@ local function createOre(parent: Instance, position: Vector3, index: number)
 	end)
 end
 
-local function buildOreField(parent: Instance)
+local function buildZone(parent: Instance, zoneIndex: number)
+	local center = zoneCenter(zoneIndex)
 	local startX = -((ORE_COLUMNS - 1) * ORE_SPACING) / 2
 
 	for row = 1, ORE_ROWS do
 		for column = 1, ORE_COLUMNS do
-			local position = Vector3.new(startX + (column - 1) * ORE_SPACING, 1, ORE_FIELD_Z - (row - 1) * ORE_SPACING)
-			createOre(parent, position, (row - 1) * ORE_COLUMNS + column)
+			local position =
+				Vector3.new(startX + (column - 1) * ORE_SPACING, center.Y, center.Z - (row - 1) * ORE_SPACING)
+			createOre(parent, position, zoneIndex, (row - 1) * ORE_COLUMNS + column)
 		end
+	end
+
+	local zone = Config.Zones[zoneIndex]
+	local sign = createBasePart(parent, `Sign{zoneIndex}`, Vector3.new(2, 4, 0.5), center + Vector3.new(0, 4, 12))
+	sign.Color = ZONE_COLORS[zoneIndex] or ZONE_COLORS[1]
+	sign.Material = Enum.Material.Neon
+	createLabel(sign, `{zone.Name} · ${zone.OreValue}/mineral`, 0)
+end
+
+local function buildPlaza(parent: Instance)
+	createPad(
+		parent,
+		"SellPad",
+		Vector3.new(-9, 0.5, 14),
+		Vector3.new(9, 1, 9),
+		Color3.fromRGB(46, 160, 86),
+		"VENDER",
+		"Vender",
+		function(player)
+			EconomyService.sell(player)
+		end
+	)
+
+	createPad(
+		parent,
+		"UpgradePad",
+		Vector3.new(9, 0.5, 14),
+		Vector3.new(9, 1, 9),
+		Color3.fromRGB(64, 128, 220),
+		"MEJORAR",
+		"Mejorar",
+		function(player)
+			EconomyService.upgrade(player)
+		end
+	)
+
+	createPad(
+		parent,
+		"RebirthPad",
+		Vector3.new(0, 0.5, 24),
+		Vector3.new(7, 1, 7),
+		Color3.fromRGB(190, 120, 230),
+		"REBIRTH",
+		"Renacer",
+		function(player)
+			EconomyService.rebirth(player)
+		end
+	)
+
+	for zoneIndex, zone in Config.Zones do
+		local costText = if zone.UnlockCost <= 0 then "Gratis" else `Desbloquear: ${zone.UnlockCost}`
+		local x = -27 + (zoneIndex - 1) * 18
+		createPad(
+			parent,
+			`Portal{zoneIndex}`,
+			Vector3.new(x, 0.5, 36),
+			Vector3.new(7, 1, 7),
+			ZONE_COLORS[zoneIndex] or ZONE_COLORS[1],
+			`{zone.Name} · {costText}`,
+			"Ir",
+			function(player)
+				if EconomyService.enterZone(player, zoneIndex) then
+					local center = zoneCenter(zoneIndex)
+					teleportPlayer(player, center + Vector3.new(0, 3, 16))
+				end
+			end
+		)
 	end
 end
 
@@ -137,51 +239,32 @@ local function buildWorld(): Folder
 	world.Name = "GameWorld"
 	world.Parent = Workspace
 
-	local floor = createBasePart(world, "Floor", Vector3.new(160, 1, 160), Vector3.new(0, -0.5, 0))
+	local depth = 120 + #Config.Zones * ZONE_SPACING_Z
+	local floor = createBasePart(world, "Floor", Vector3.new(200, 1, depth), Vector3.new(0, -0.5, 80 - depth / 2))
 	floor.Material = Enum.Material.Grass
 	floor.Color = Color3.fromRGB(74, 122, 74)
 
 	local spawn = Instance.new("SpawnLocation")
 	spawn.Name = "Spawn"
 	spawn.Size = Vector3.new(12, 1, 12)
-	spawn.Position = Vector3.new(0, 0.5, 34)
+	spawn.Position = Vector3.new(0, 0.5, 48)
 	spawn.Anchored = true
 	spawn.Neutral = true
 	spawn.Color = Color3.fromRGB(230, 230, 230)
 	spawn.TopSurface = Enum.SurfaceType.Smooth
 	spawn.Parent = world
 
-	createPad(
-		world,
-		"SellPad",
-		Vector3.new(-9, 0.5, 14),
-		Color3.fromRGB(46, 160, 86),
-		"VENDER",
-		"Vender",
-		function(player)
-			EconomyService.sell(player)
-		end
-	)
+	buildPlaza(world)
+	for zoneIndex = 1, #Config.Zones do
+		buildZone(world, zoneIndex)
+	end
 
-	createPad(
-		world,
-		"UpgradePad",
-		Vector3.new(9, 0.5, 14),
-		Color3.fromRGB(64, 128, 220),
-		"MEJORAR",
-		"Mejorar",
-		function(player)
-			EconomyService.upgrade(player)
-		end
-	)
-
-	buildOreField(world)
 	return world
 end
 
 function WorldService.start()
 	buildWorld()
-	log:info(`Mundo listo: {ORE_ROWS * ORE_COLUMNS} minerales, venta y mejora`)
+	log:info(`Mundo listo: {#Config.Zones} zonas y {ORE_ROWS * ORE_COLUMNS * #Config.Zones} minerales`)
 end
 
 return WorldService

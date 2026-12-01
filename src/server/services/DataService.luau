@@ -66,7 +66,7 @@ local function loadProfile(player: Player)
 
 	profile:AddUserId(player.UserId)
 	profile:Reconcile()
-	profile.Data = PlayerData.sanitize(profile.Data)
+	profile.Data = PlayerData.sanitize(profile.Data, #Config.Zones)
 
 	profile.OnSessionEnd:Connect(function()
 		profiles[player] = nil

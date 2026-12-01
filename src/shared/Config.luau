@@ -6,6 +6,12 @@
 
 export type LogLevel = "Debug" | "Info" | "Warn" | "Error"
 
+export type Zone = {
+	Name: string,
+	OreValue: number,
+	UnlockCost: number,
+}
+
 export type Config = {
 	Game: {
 		Name: string,
@@ -30,6 +36,12 @@ export type Config = {
 			CapacityPerLevel: number,
 		},
 	},
+	Rebirth: {
+		BaseRequirement: number,
+		RequirementMultiplier: number,
+		MultiplierPerRebirth: number,
+	},
+	Zones: { Zone },
 	Data: {
 		StoreName: string,
 		UseMockInStudio: boolean,
@@ -39,7 +51,7 @@ export type Config = {
 local Config: Config = {
 	Game = {
 		Name = "Robloxdamian",
-		Version = "0.1.0",
+		Version = "0.2.0",
 	},
 	Logging = {
 		MinLevel = "Info",
@@ -59,6 +71,17 @@ local Config: Config = {
 			CostMultiplier = 2,
 			CapacityPerLevel = 10,
 		},
+	},
+	Rebirth = {
+		BaseRequirement = 10000,
+		RequirementMultiplier = 3,
+		MultiplierPerRebirth = 0.5,
+	},
+	Zones = {
+		{ Name = "Cantera", OreValue = 5, UnlockCost = 0 },
+		{ Name = "Cueva", OreValue = 15, UnlockCost = 500 },
+		{ Name = "Volcán", OreValue = 40, UnlockCost = 5000 },
+		{ Name = "Cristal", OreValue = 120, UnlockCost = 50000 },
 	},
 	Data = {
 		StoreName = "PlayerData",

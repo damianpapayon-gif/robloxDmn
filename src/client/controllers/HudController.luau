@@ -62,7 +62,7 @@ function HudController.start()
 	local panel = Instance.new("Frame")
 	panel.Name = "Stats"
 	panel.Position = UDim2.fromOffset(16, 16)
-	panel.Size = UDim2.fromOffset(260, 132)
+	panel.Size = UDim2.fromOffset(280, 166)
 	panel.BackgroundColor3 = Color3.fromRGB(18, 20, 28)
 	panel.BackgroundTransparency = 0.15
 	panel.BorderSizePixel = 0
@@ -85,6 +85,8 @@ function HudController.start()
 		addLabel(panel, "Ore", "Mineral: 0/0", 18, Color3.fromRGB(240, 200, 110), 2, Enum.Font.GothamMedium)
 	local levelLabel =
 		addLabel(panel, "Level", "Mochila Nv.1", 16, Color3.fromRGB(150, 180, 250), 3, Enum.Font.GothamMedium)
+	local rebirthLabel =
+		addLabel(panel, "Rebirth", "Rebirth 0 · x1.0", 16, Color3.fromRGB(200, 150, 250), 4, Enum.Font.GothamMedium)
 
 	local hint = Instance.new("TextLabel")
 	hint.Name = "Hint"
@@ -93,7 +95,7 @@ function HudController.start()
 	hint.Size = UDim2.fromOffset(680, 26)
 	hint.BackgroundTransparency = 1
 	hint.Font = Enum.Font.GothamMedium
-	hint.Text = "E: minar  ·  Pad verde: vender  ·  Pad azul: mejorar mochila"
+	hint.Text = "E: minar  ·  Verde: vender  ·  Azul: mejorar  ·  Morado: rebirth  ·  Portales: zonas"
 	hint.TextColor3 = Color3.fromRGB(235, 235, 235)
 	hint.TextSize = 16
 	hint.TextStrokeTransparency = 0.6
@@ -135,6 +137,7 @@ function HudController.start()
 		cashLabel.Text = `Cash: ${payload.cash}`
 		oreLabel.Text = `Mineral: {payload.ore}/{payload.capacity}`
 		levelLabel.Text = `Mochila Nv.{payload.level} · mejora: ${Economy.upgradeCost(payload.level, Config.Economy)}`
+		rebirthLabel.Text = `Rebirth {payload.rebirths} · x{string.format("%.1f", payload.multiplier)}`
 
 		if payload.message and #payload.message > 0 then
 			showToast(payload.message)

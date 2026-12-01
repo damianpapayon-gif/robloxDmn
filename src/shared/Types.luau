@@ -7,6 +7,8 @@ export type StatePayload = {
 	ore: number,
 	capacity: number,
 	level: number,
+	rebirths: number,
+	multiplier: number,
 	message: string?,
 }
 
