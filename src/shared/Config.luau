@@ -56,6 +56,15 @@ export type Config = {
 			MaxLevel: number,
 		},
 	},
+	Fx: {
+		Enabled: boolean,
+		Sounds: {
+			Mine: string,
+			Sell: string,
+			Upgrade: string,
+			Rebirth: string,
+		},
+	},
 	Zones: { Zone },
 	Data: {
 		StoreName: string,
@@ -66,7 +75,7 @@ export type Config = {
 local Config: Config = {
 	Game = {
 		Name = "Robloxdamian",
-		Version = "0.3.0",
+		Version = "0.4.0",
 	},
 	Logging = {
 		MinLevel = "Info",
@@ -105,6 +114,17 @@ local Config: Config = {
 			OrePerTick = 1,
 			IntervalSeconds = 8,
 			MaxLevel = 10,
+		},
+	},
+	Fx = {
+		Enabled = true,
+		-- Sonidos incluidos en el cliente de Roblox (`rbxasset://`).
+		-- Cámbialos por `rbxassetid://...` con tus propios audios cuando los tengas.
+		Sounds = {
+			Mine = "rbxasset://sounds/swordslash.wav",
+			Sell = "rbxasset://sounds/electronicpingshort.wav",
+			Upgrade = "rbxasset://sounds/clickfast.wav",
+			Rebirth = "rbxasset://sounds/bass.wav",
 		},
 	},
 	Zones = {

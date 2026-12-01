@@ -15,6 +15,7 @@ local Remotes = require(Shared:WaitForChild("Remotes"))
 local Types = require(Shared:WaitForChild("Types"))
 
 local DataService = require(script.Parent.DataService)
+local FxService = require(script.Parent.FxService)
 
 local log = Logger.new("EconomyService")
 
@@ -87,6 +88,28 @@ local function bestUnlockedZone(data: { unlockedZones: { number } }): number
 		end
 	end
 	return best
+end
+
+local function characterPosition(player: Player): Vector3?
+	local character = player.Character
+	if not character then
+		return nil
+	end
+	return character:GetPivot().Position
+end
+
+local function burstAtPlayer(player: Player, color: Color3, count: number)
+	local position = characterPosition(player)
+	if position then
+		FxService.burst(position + Vector3.new(0, 2, 0), color, count)
+	end
+end
+
+local function soundAtPlayer(player: Player, soundId: string, volume: number)
+	local position = characterPosition(player)
+	if position then
+		FxService.playSound(position, soundId, volume)
+	end
 end
 
 --- Aplica la velocidad mejorada al personaje actual (si existe).
@@ -167,6 +190,16 @@ function EconomyService.sell(player: Player): number
 	oreByZone[player] = {}
 	data.cash += earned
 	data.totalSold += sold
+
+	if earned > 0 then
+		local position = characterPosition(player)
+		if position then
+			FxService.burst(position + Vector3.new(0, 2, 0), Color3.fromRGB(94, 220, 140), 18)
+			FxService.floatingText(position + Vector3.new(0, 4, 0), `+${earned}`, Color3.fromRGB(94, 220, 140))
+			FxService.playSound(position, Config.Fx.Sounds.Sell, 0.6)
+		end
+	end
+
 	pushState(player, `Vendiste {sold} mineral -> +${earned}`)
 	return earned
 end
@@ -240,6 +273,11 @@ function EconomyService.buyUpgrade(player: Player, upgradeId: string): (boolean,
 		ok, message = false, "Mejora desconocida"
 	end
 
+	if ok then
+		burstAtPlayer(player, Color3.fromRGB(120, 180, 255), 10)
+		soundAtPlayer(player, Config.Fx.Sounds.Upgrade, 0.5)
+	end
+
 	pushState(player, message)
 	return ok, message
 end
@@ -272,6 +310,10 @@ function EconomyService.enterZone(player: Player, zoneIndex: number): boolean
 	data.cash -= zone.UnlockCost
 	table.insert(data.unlockedZones, zoneIndex)
 	table.sort(data.unlockedZones)
+
+	burstAtPlayer(player, Color3.fromRGB(120, 200, 220), 14)
+	soundAtPlayer(player, Config.Fx.Sounds.Upgrade, 0.4)
+
 	pushState(player, `Zona {zone.Name} desbloqueada`)
 	return true
 end
@@ -295,6 +337,17 @@ function EconomyService.rebirth(player: Player): boolean
 	oreByZone[player] = {}
 
 	local multiplier = Economy.rebirthMultiplier(data.rebirths, Config.Rebirth)
+	local position = characterPosition(player)
+	if position then
+		FxService.burst(position + Vector3.new(0, 2, 0), Color3.fromRGB(200, 150, 250), 40)
+		FxService.floatingText(
+			position + Vector3.new(0, 4, 0),
+			`REBIRTH x{string.format("%.1f", multiplier)}`,
+			Color3.fromRGB(200, 150, 250)
+		)
+		FxService.playSound(position, Config.Fx.Sounds.Rebirth, 0.8)
+	end
+
 	pushState(player, `¡Rebirth {data.rebirths}! Multiplicador x{multiplier}`)
 	return true
 end

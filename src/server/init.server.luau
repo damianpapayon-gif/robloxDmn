@@ -11,6 +11,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Logger = require(Shared:WaitForChild("Logger"))
 local Config = require(Shared:WaitForChild("Config"))
 
+local FxService = require(script.services.FxService)
 local PlayerService = require(script.services.PlayerService)
 local DataService = require(script.services.DataService)
 local EconomyService = require(script.services.EconomyService)
@@ -19,6 +20,7 @@ local WorldService = require(script.services.WorldService)
 local log = Logger.new("Server")
 
 local services: { { name: string, start: () -> () } } = {
+	FxService,
 	DataService,
 	PlayerService,
 	EconomyService,

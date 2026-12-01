@@ -3,6 +3,7 @@
 -- y campos de minerales. Todo por código para no depender de Studio.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -10,6 +11,7 @@ local Config = require(Shared:WaitForChild("Config"))
 local Logger = require(Shared:WaitForChild("Logger"))
 
 local EconomyService = require(script.Parent.EconomyService)
+local FxService = require(script.Parent.FxService)
 
 local log = Logger.new("WorldService")
 
@@ -134,6 +136,9 @@ local function createOre(parent: Instance, position: Vector3, zoneIndex: number,
 			return
 		end
 
+		FxService.burst(ore.Position, ore.Color, 10)
+		FxService.playSound(ore.Position, Config.Fx.Sounds.Mine, 0.35)
+
 		entry.active = false
 		prompt.Enabled = false
 		ore.Transparency = 1
@@ -144,7 +149,8 @@ local function createOre(parent: Instance, position: Vector3, zoneIndex: number,
 			end
 			entry.active = true
 			prompt.Enabled = true
-			ore.Transparency = 0
+			ore.Transparency = 0.85
+			TweenService:Create(ore, TweenInfo.new(0.25), { Transparency = 0 }):Play()
 		end)
 	end)
 end
@@ -222,7 +228,9 @@ local function buildPlaza(parent: Instance)
 			function(player)
 				if EconomyService.enterZone(player, zoneIndex) then
 					local center = zoneCenter(zoneIndex)
-					teleportPlayer(player, center + Vector3.new(0, 3, 16))
+					local arrival = center + Vector3.new(0, 3, 16)
+					teleportPlayer(player, arrival)
+					FxService.burst(arrival, ZONE_COLORS[zoneIndex] or ZONE_COLORS[1], 20)
 				end
 			end
 		)

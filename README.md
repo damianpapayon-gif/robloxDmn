@@ -32,11 +32,11 @@ Plugin de Studio: `%LOCALAPPDATA%\Roblox\Plugins\Rojo.rbxm`.
 3. En VS Code, ejecuta la tarea **Rojo: Serve (sync con Studio)** (`Ctrl+Shift+B` o
    *Terminal → Run Task*).
 4. En Studio: pestaña **Plugins** → **Rojo** → **Connect** (`localhost:34872`).
-5. Pulsa **Play** en Studio. Verás en la consola `[Server][Info] Iniciando Robloxdamian v0.3.0`.
+5. Pulsa **Play** en Studio. Verás en la consola `[Server][Info] Iniciando Robloxdamian v0.4.0`.
 
 A partir de ahí, cada archivo que guardes en `src/` se aplica al instante en Studio.
 
-## Prototipo jugable (v0.3.0)
+## Prototipo jugable (v0.4.0)
 
 Loop: **minar → vender → mejorar en la tienda → desbloquear zonas → renacer**.
 
@@ -50,6 +50,8 @@ Loop: **minar → vender → mejorar en la tienda → desbloquear zonas → rena
   permanente. Las zonas desbloqueadas se conservan.
 - **Portales**: teletransportan a cada zona; si está bloqueada, la compran con cash.
 - HUD con cash, mineral/capacidad, nivel, rebirth y avisos.
+- **Efectos**: chispas al minar/vender/mejorar, "+cash" flotante, sonidos y aviso de
+  rebirth (se puede apagar en `Config.Fx`).
 - Todo autoritativo en el servidor: el cliente solo pinta el estado.
 - **Datos persistentes** con ProfileStore: cash, nivel, rebirths, mejoras, zonas
   desbloqueadas y estadísticas se guardan automáticamente (sesión bloqueada, reintentos
@@ -67,6 +69,17 @@ Panel con tres mejoras comprables; el servidor valida el cash y aplica el efecto
 
 El auto-minado respeta la capacidad de la mochila y se detiene cuando está llena.
 Los niveles comprados se mantienen al renacer.
+
+### Efectos y sonido
+
+Los efectos se crean desde el servidor para que los vean todos los jugadores:
+chispas al minar, vender, mejorar o desbloquear una zona; texto flotante con la
+ganancia; sonidos con una pequeña variación de tono; y explosión morada al renacer.
+
+- Se desactivan con `Config.Fx.Enabled = false`.
+- Los audios se cambian en `Config.Fx.Sounds`. Por defecto usa sonidos incluidos en el
+  cliente de Roblox (`rbxasset://sounds/...`); sustitúyelos por `rbxassetid://...` con
+  tus propios audios cuando los subas.
 
 ### Persistencia: Studio vs juego publicado
 
@@ -90,8 +103,8 @@ Ese archivo es el juego completo compilado.
 
 ## Siguientes pasos sugeridos
 
-1. **Feedback**: efectos al minar (partículas, sonido), animación de venta.
-2. **Mascotas**: inventario, equipado y multiplicadores.
+1. **Mascotas**: inventario, equipado y multiplicadores.
+2. **Más contenido**: nuevas zonas, minerales raros y logros.
 3. **Balance**: curvas de precio/coste en `Config.Economy`, `Config.Shop` y `Config.Rebirth`.
 4. **Analytics**: registrar sesiones/ingresos con algodev o GameAnalytics.
 
@@ -100,7 +113,7 @@ Ese archivo es el juego completo compilado.
 ```
 src/
   shared/            Config · Economy · PlayerData · Remotes · Types (puros)
-  server/            init.server.luau + services/ (Data, Player, Economy, World)
+  server/            init.server.luau + services/ (Fx, Data, Player, Economy, World)
   client/            init.client.luau + controllers/ (Hud, Shop)
 tests/               Tests con Lune (lógica pura)
 scripts/check.ps1    Chequeo completo: formato, lint, tipos, build y tests

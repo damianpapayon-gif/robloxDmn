@@ -109,6 +109,13 @@ test("rebirthRequirement escala por rebirth", function()
 	assert(Economy.rebirthRequirement(1, Config.Rebirth) > Economy.rebirthRequirement(0, Config.Rebirth))
 end)
 
+test("Config define efectos y sonidos", function()
+	assert(type(Config.Fx.Enabled) == "boolean")
+	for name, soundId in Config.Fx.Sounds do
+		assert(type(soundId) == "string" and #soundId > 0, `sonido {name} vacío`)
+	end
+end)
+
 test("Config define tienda con valores válidos", function()
 	local speed = Config.Shop.Speed
 	local auto = Config.Shop.AutoMine
