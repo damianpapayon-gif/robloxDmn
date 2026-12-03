@@ -11,7 +11,9 @@ local Achievements = require(Shared:WaitForChild("Achievements"))
 local Config = require(Shared:WaitForChild("Config"))
 local Dailies = require(Shared:WaitForChild("Dailies"))
 local Economy = require(Shared:WaitForChild("Economy"))
+local Eggs = require(Shared:WaitForChild("Eggs"))
 local Events = require(Shared:WaitForChild("Events"))
+local Fusion = require(Shared:WaitForChild("Fusion"))
 local Logger = require(Shared:WaitForChild("Logger"))
 local Pets = require(Shared:WaitForChild("Pets"))
 local PlayerData = require(Shared:WaitForChild("PlayerData"))
@@ -34,6 +36,7 @@ local oreByZone: { [Player]: { [number]: number } } = {}
 local lastAction: { [Player]: number } = {}
 local lastReady: { [Player]: number } = {}
 local characterConnections: { [Player]: RBXScriptConnection } = {}
+local rng = Random.new()
 
 local stateChanged: RemoteEvent? = nil
 local openShopEvent: RemoteEvent? = nil
@@ -43,6 +46,7 @@ local openDailyEvent: RemoteEvent? = nil
 local openStreakEvent: RemoteEvent? = nil
 local openEventEvent: RemoteEvent? = nil
 local openWeeklyEvent: RemoteEvent? = nil
+local openEggsEvent: RemoteEvent? = nil
 
 local function totalOre(player: Player): number
 	local zones = oreByZone[player]
@@ -58,7 +62,12 @@ local function totalOre(player: Player): number
 end
 
 local function petMultiplierFor(data: PlayerData.PlayerData): number
-	return Pets.multiplierFor(data.equippedPet, Config.Pets)
+	return Pets.multiplierFor(data.equippedPet, Config.Pets, data.petLevels, Config.PetFusion.BonusPerLevel)
+end
+
+--- Multiplicador efectivo de una mascota concreta (con su nivel de fusión).
+local function petMultiplierById(data: PlayerData.PlayerData, petId: string): number
+	return Pets.multiplierFor(petId, Config.Pets, data.petLevels, Config.PetFusion.BonusPerLevel)
 end
 
 --- Devuelve el progreso diario del día actual (lo reinicia si cambió el día).
@@ -108,6 +117,8 @@ local function pushState(player: Player, message: string?)
 		petMultiplier = petMultiplier,
 		equippedPet = data.equippedPet,
 		ownedPets = data.ownedPets,
+		petLevels = data.petLevels,
+		petCopies = data.petCopies,
 		totalMined = data.totalMined,
 		totalSold = data.totalSold,
 		totalEarned = data.totalEarned,
@@ -465,6 +476,13 @@ function EconomyService.openWeekly(player: Player)
 	end
 end
 
+--- Abre el panel de huevos y fusión (lo llama el pad amarillo).
+function EconomyService.openEggs(player: Player)
+	if openEggsEvent then
+		openEggsEvent:FireClient(player)
+	end
+end
+
 --- Reclama la recompensa de una misión diaria completada.
 function EconomyService.claimDaily(player: Player, missionId: string): (boolean, string)
 	local data = DataService.getData(player)
@@ -545,6 +563,122 @@ function EconomyService.claimWeekly(player: Player, missionId: string): (boolean
 	return true, message
 end
 
+--- Añade una copia de una mascota (la primera también la desbloquea).
+--- Devuelve true si era nueva.
+local function grantPet(data: PlayerData.PlayerData, petId: string): boolean
+	local isNew = not Pets.isOwned(petId, data.ownedPets)
+	if isNew then
+		table.insert(data.ownedPets, petId)
+		data.petLevels[petId] = 1
+	elseif data.petLevels[petId] == nil then
+		data.petLevels[petId] = 1
+	end
+	data.petCopies[petId] = (data.petCopies[petId] or 0) + 1
+	return isNew
+end
+
+--- Abre un huevo: cobra su coste y entrega una mascota al azar.
+function EconomyService.hatchEgg(player: Player, eggId: string): (boolean, string)
+	local data = DataService.getData(player)
+	if not data then
+		return false, "Cargando tus datos..."
+	end
+
+	local egg = Eggs.find(eggId, Config.Eggs)
+	if not egg then
+		return false, "Huevo inválido"
+	end
+	if isRateLimited(player) then
+		return false, "Espera un momento"
+	end
+	if data.cash < egg.Cost then
+		return false, `Te faltan ${egg.Cost - data.cash} para {egg.Name}`
+	end
+
+	local total = Eggs.totalWeight(egg.Drops)
+	if total <= 0 then
+		return false, "Este huevo está vacío"
+	end
+
+	local petId = Eggs.pick(egg.Drops, rng:NextNumber(0, total))
+	if not petId then
+		return false, "El huevo no soltó nada"
+	end
+
+	local pet = Pets.find(petId, Config.Pets)
+	if not pet then
+		return false, "Mascota inválida en el huevo"
+	end
+
+	data.cash -= egg.Cost
+	local isNew = grantPet(data, petId)
+
+	local autoEquipped = data.equippedPet == ""
+	if autoEquipped then
+		data.equippedPet = petId
+	end
+
+	burstAtPlayer(player, Color3.fromRGB(255, 220, 120), 24)
+	soundAtPlayer(player, Config.Fx.Sounds.Upgrade, 0.55)
+
+	local multiplier = petMultiplierById(data, petId)
+	local copies = data.petCopies[petId] or 1
+	local required = Config.PetFusion.CopiesRequired
+	local message = if isNew
+		then `¡{egg.Name}! {pet.Name} {pet.Rarity} x{string.format("%.2f", multiplier)}`
+		else `¡{pet.Name} repetido! {copies}/{required} copias`
+	if autoEquipped then
+		message = message .. " · equipado"
+	end
+
+	pushState(player, message)
+	checkAchievements(player)
+	return true, message
+end
+
+--- Fusiona copias repetidas: sube el nivel de la mascota y su multiplicador.
+function EconomyService.fusePet(player: Player, petId: string): (boolean, string)
+	local data = DataService.getData(player)
+	if not data then
+		return false, "Cargando tus datos..."
+	end
+
+	local pet = Pets.find(petId, Config.Pets)
+	if not pet then
+		return false, "Mascota inválida"
+	end
+	if isRateLimited(player) then
+		return false, "Espera un momento"
+	end
+	if not Pets.isOwned(petId, data.ownedPets) then
+		return false, `No tienes a {pet.Name}`
+	end
+
+	local rule = Config.PetFusion
+	local level = Pets.levelFor(petId, data.petLevels)
+	local copies = data.petCopies[petId] or 1
+	if level >= rule.MaxLevel then
+		return false, `{pet.Name} ya está al nivel máximo`
+	end
+
+	local result = Fusion.result(level, copies, rule)
+	if not result then
+		return false, `Necesitas {Fusion.copiesNeeded(copies, rule)} copias más de {pet.Name}`
+	end
+
+	data.petLevels[petId] = result.level
+	data.petCopies[petId] = result.copies
+
+	burstAtPlayer(player, Color3.fromRGB(255, 190, 100), 30)
+	soundAtPlayer(player, Config.Fx.Sounds.Rebirth, 0.5)
+
+	local multiplier = petMultiplierById(data, petId)
+	local message = `¡{pet.Name} nivel {result.level}! x{string.format("%.2f", multiplier)} en ventas`
+	pushState(player, message)
+	checkAchievements(player)
+	return true, message
+end
+
 --- Compra una mascota. Si no hay ninguna equipada, la equipa.
 function EconomyService.buyPet(player: Player, petId: string): (boolean, string)
 	local data = DataService.getData(player)
@@ -569,7 +703,7 @@ function EconomyService.buyPet(player: Player, petId: string): (boolean, string)
 	end
 
 	data.cash -= pet.Cost
-	table.insert(data.ownedPets, petId)
+	grantPet(data, petId)
 
 	local autoEquipped = data.equippedPet == ""
 	if autoEquipped then
@@ -579,8 +713,9 @@ function EconomyService.buyPet(player: Player, petId: string): (boolean, string)
 	burstAtPlayer(player, Color3.fromRGB(230, 130, 200), 20)
 	soundAtPlayer(player, Config.Fx.Sounds.Upgrade, 0.5)
 
+	local multiplier = petMultiplierById(data, petId)
 	local message = if autoEquipped
-		then `¡{pet.Name} comprado y equipado! x{pet.Multiplier} en ventas`
+		then `¡{pet.Name} comprado y equipado! x{string.format("%.2f", multiplier)} en ventas`
 		else `¡{pet.Name} comprado!`
 	pushState(player, message)
 	checkAchievements(player)
@@ -614,7 +749,8 @@ function EconomyService.equipPet(player: Player, petId: string): (boolean, strin
 	data.equippedPet = petId
 	soundAtPlayer(player, Config.Fx.Sounds.Upgrade, 0.35)
 
-	local message = `{pet.Name} equipado: x{pet.Multiplier} en ventas`
+	local multiplier = petMultiplierById(data, petId)
+	local message = `{pet.Name} equipado: x{string.format("%.2f", multiplier)} en ventas`
 	pushState(player, message)
 	return true, message
 end
@@ -715,7 +851,7 @@ local function onDataLoaded(player: Player)
 		task.defer(EconomyService.applyWalkSpeed, player)
 	end)
 
-	pushState(player, "¡Bienvenido! Mina con E y compra mascotas con la tecla M")
+	pushState(player, "¡Bienvenido! Mina con E · Mascotas M · Huevos H")
 	applyLoginStreak(player)
 	checkAchievements(player)
 end
@@ -730,6 +866,7 @@ function EconomyService.start()
 	openStreakEvent = Remotes.getOrCreateEvent("OpenStreak")
 	openEventEvent = Remotes.getOrCreateEvent("OpenEvent")
 	openWeeklyEvent = Remotes.getOrCreateEvent("OpenWeekly")
+	openEggsEvent = Remotes.getOrCreateEvent("OpenEggs")
 
 	local buyUpgradeFunction = Remotes.getOrCreateFunction("BuyUpgrade")
 	buyUpgradeFunction.OnServerInvoke = function(player: Player, upgradeId: any): (boolean, string)
@@ -769,6 +906,20 @@ function EconomyService.start()
 		return EconomyService.claimWeekly(player, missionId)
 	end
 
+	local eggActionFunction = Remotes.getOrCreateFunction("EggAction")
+	eggActionFunction.OnServerInvoke = function(player: Player, action: any, id: any): (boolean, string)
+		if type(action) ~= "string" or type(id) ~= "string" then
+			return false, "Acción inválida"
+		end
+		if action == "hatch" then
+			return EconomyService.hatchEgg(player, id)
+		end
+		if action == "fuse" then
+			return EconomyService.fusePet(player, id)
+		end
+		return false, "Acción desconocida"
+	end
+
 	readyEvent.OnServerEvent:Connect(function(player)
 		local now = os.clock()
 		local previous = lastReady[player]
@@ -799,7 +950,7 @@ function EconomyService.start()
 		end
 	end)
 
-	log:info(`Economía lista con {#Config.Zones} zonas y tienda de mejoras`)
+	log:info(`Economía lista con {#Config.Zones} zonas, {#Config.Eggs} huevos y tienda de mejoras`)
 end
 
 return EconomyService

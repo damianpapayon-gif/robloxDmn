@@ -6,7 +6,9 @@ local Achievements = require("../src/shared/Achievements")
 local Config = require("../src/shared/Config")
 local Dailies = require("../src/shared/Dailies")
 local Economy = require("../src/shared/Economy")
+local Eggs = require("../src/shared/Eggs")
 local Events = require("../src/shared/Events")
+local Fusion = require("../src/shared/Fusion")
 local Pets = require("../src/shared/Pets")
 local PlayerData = require("../src/shared/PlayerData")
 local Streaks = require("../src/shared/Streaks")
@@ -145,6 +147,87 @@ end)
 test("Pets.isOwned busca en la lista", function()
 	assert(Pets.isOwned("dog", { "dog", "cat" }))
 	assert(not Pets.isOwned("phoenix", { "dog" }))
+end)
+
+test("Pets.multiplierFor aplica el nivel de fusión", function()
+	assert(Pets.levelFor("dog", nil) == 1)
+	assert(Pets.levelFor("dog", { dog = 2.9 }) == 2)
+	assert(Pets.multiplierFor("dog", Config.Pets, { dog = 1 }, 0.25) == 1.25)
+	assert(Pets.multiplierFor("dog", Config.Pets, { dog = 2 }, 0.25) == 1.5625)
+	assert(Pets.multiplierFor("dog", Config.Pets, {}, 0.25) == 1.25)
+	assert(Pets.multiplierFor("", Config.Pets, { dog = 2 }, 0.25) == 1)
+end)
+
+test("Config define huevos válidos", function()
+	assert(#Config.Eggs >= 2)
+
+	local seen: { [string]: boolean } = {}
+	for _, egg in Config.Eggs do
+		assert(type(egg.Id) == "string" and #egg.Id > 0)
+		assert(not seen[egg.Id], `huevo repetido: {egg.Id}`)
+		seen[egg.Id] = true
+		assert(type(egg.Name) == "string" and #egg.Name > 0)
+		assert(egg.Cost > 0)
+		assert(#egg.Drops > 0, `huevo sin recompensas: {egg.Id}`)
+		for _, drop in egg.Drops do
+			assert(drop.Weight > 0, `peso inválido en {egg.Id}`)
+			assert(Pets.find(drop.PetId, Config.Pets) ~= nil, `mascota inexistente en {egg.Id}: {drop.PetId}`)
+		end
+	end
+end)
+
+test("Eggs calcula pesos y probabilidades", function()
+	local drops = { { PetId = "a", Weight = 1 }, { PetId = "b", Weight = 3 } }
+	assert(Eggs.totalWeight(drops) == 4)
+	assert(Eggs.chance(drops[1], drops) == 0.25)
+	assert(Eggs.chance(drops[2], drops) == 0.75)
+	assert(Eggs.totalWeight({}) == 0)
+	assert(Eggs.chance({ PetId = "x", Weight = 1 }, {}) == 0)
+end)
+
+test("Eggs.pick respeta los límites de la tirada", function()
+	local drops = { { PetId = "a", Weight = 1 }, { PetId = "b", Weight = 3 } }
+	assert(Eggs.pick(drops, 0) == "a")
+	assert(Eggs.pick(drops, 0.99) == "a")
+	assert(Eggs.pick(drops, 1) == "b")
+	assert(Eggs.pick(drops, 3.99) == "b")
+	assert(Eggs.pick(drops, 4) == "b")
+	assert(Eggs.pick({}, 0) == nil)
+	assert(Eggs.pick({ { PetId = "a", Weight = 0 } }, 0) == nil)
+end)
+
+test("Config define reglas de fusión válidas", function()
+	local rule = Config.PetFusion
+	assert(rule.CopiesRequired >= 2)
+	assert(rule.MaxLevel >= 2)
+	assert(rule.BonusPerLevel > 0)
+end)
+
+test("Fusion calcula copias y resultado", function()
+	local rule = { CopiesRequired = 3, MaxLevel = 3, BonusPerLevel = 0.25 }
+	assert(Fusion.copiesNeeded(1, rule) == 2)
+	assert(Fusion.copiesNeeded(3, rule) == 0)
+	assert(Fusion.copiesNeeded(5, rule) == 0)
+	assert(not Fusion.canFuse(false, 1, 3, rule))
+	assert(not Fusion.canFuse(true, 1, 2, rule))
+	assert(Fusion.canFuse(true, 1, 3, rule))
+	assert(not Fusion.canFuse(true, 3, 9, rule))
+
+	local result = Fusion.result(1, 3, rule)
+	assert(result ~= nil)
+	if result then
+		assert(result.level == 2)
+		assert(result.copies == 1)
+	end
+	assert(Fusion.result(3, 9, rule) == nil)
+end)
+
+test("Fusion.multiplier escala y respeta el máximo", function()
+	local rule = { CopiesRequired = 3, MaxLevel = 3, BonusPerLevel = 0.25 }
+	assert(Fusion.multiplier(2, 1, rule) == 2)
+	assert(Fusion.multiplier(2, 2, rule) == 2.5)
+	assert(Fusion.multiplier(2, 3, rule) == 3)
+	assert(Fusion.multiplier(2, 99, rule) == 3)
 end)
 
 test("Config define logros válidos", function()
@@ -601,6 +684,8 @@ test("PlayerData.defaults crea una partida nueva válida", function()
 	assert(data.autoMineLevel == 0)
 	assert(#data.ownedPets == 0)
 	assert(data.equippedPet == "")
+	assert(next(data.petLevels) == nil)
+	assert(next(data.petCopies) == nil)
 	assert(#data.achievements == 0)
 	assert(data.totalEarned == 0)
 	assert(data.daily.day == 0)
@@ -662,6 +747,28 @@ test("PlayerData.sanitize conserva la mascota equipada válida", function()
 		equippedPet = "dog",
 	}, #Config.Zones, { "dog", "cat" })
 	assert(data.equippedPet == "dog")
+end)
+
+test("PlayerData.sanitize sanea niveles y copias de mascotas", function()
+	local data = PlayerData.sanitize({
+		ownedPets = { "dog", "cat", "phoenix" },
+		petLevels = { dog = 2.7, cat = 99, phoenix = "3", bad = 2 },
+		petCopies = { dog = 3.2, cat = -5, bad = 9 },
+	}, #Config.Zones, { "dog", "cat", "phoenix" }, nil, nil, nil, 3)
+	assert(data.petLevels.dog == 2)
+	assert(data.petLevels.cat == 3)
+	assert(data.petLevels.phoenix == 3)
+	assert(data.petLevels.bad == nil)
+	assert(data.petCopies.dog == 3)
+	assert(data.petCopies.cat == 1)
+	assert(data.petCopies.phoenix == 1)
+	assert(data.petCopies.bad == nil)
+end)
+
+test("PlayerData.sanitize migra mascotas antiguas con 1 copia", function()
+	local data = PlayerData.sanitize({ ownedPets = { "dog" } }, #Config.Zones, { "dog" })
+	assert(data.petLevels.dog == 1)
+	assert(data.petCopies.dog == 1)
 end)
 
 test("PlayerData.sanitize filtra logros inválidos", function()

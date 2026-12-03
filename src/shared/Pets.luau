@@ -10,6 +10,8 @@ export type PetDef = {
 	EventId: string?,
 }
 
+export type PetLevels = { [string]: number }
+
 local Pets = {}
 
 --- Busca una mascota por id; nil si no existe.
@@ -27,13 +29,26 @@ function Pets.isOwned(id: string, owned: { string }): boolean
 	return table.find(owned, id) ~= nil
 end
 
---- Multiplicador de venta de la mascota equipada (1 si no hay ninguna).
-function Pets.multiplierFor(id: string, pets: { PetDef }): number
-	local pet = Pets.find(id, pets)
-	if pet then
-		return pet.Multiplier
+--- Nivel de fusión de una mascota (1 si no hay datos).
+function Pets.levelFor(id: string, levels: PetLevels?): number
+	local level = if levels then levels[id] else nil
+	if type(level) == "number" and level >= 1 then
+		return math.floor(level)
 	end
 	return 1
+end
+
+--- Multiplicador de venta efectivo: base de la mascota + bonus por nivel de fusión.
+--- Sin niveles ni bonus devuelve el multiplicador base (comportamiento antiguo).
+function Pets.multiplierFor(id: string, pets: { PetDef }, levels: PetLevels?, bonusPerLevel: number?): number
+	local pet = Pets.find(id, pets)
+	if not pet then
+		return 1
+	end
+
+	local level = Pets.levelFor(id, levels)
+	local bonus = bonusPerLevel or 0
+	return pet.Multiplier * (1 + bonus * (level - 1))
 end
 
 return Pets

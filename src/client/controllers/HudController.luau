@@ -127,7 +127,7 @@ function HudController.start()
 	hint.BackgroundTransparency = 1
 	hint.Font = Enum.Font.GothamMedium
 	hint.Text =
-		"E: minar · Verde: vender · Azul/B: tienda · M: mascotas · L: logros\nK: misiones · Y: semanal · R: racha · T: evento · Morado: rebirth · Portales: zonas"
+		"E: minar · Verde: vender · Azul/B: tienda · M: mascotas · H: huevos y fusión\nK: misiones · Y: semanal · R: racha · T: evento · L: logros · Morado: rebirth · Portales: zonas"
 	hint.TextColor3 = Color3.fromRGB(235, 235, 235)
 	hint.TextSize = 14
 	hint.TextStrokeTransparency = 0.6
@@ -172,7 +172,14 @@ function HudController.start()
 		rebirthLabel.Text = `Rebirth {payload.rebirths} · Multi x{string.format("%.2f", payload.multiplier)}`
 
 		local equipped = Pets.find(payload.equippedPet, Config.Pets)
-		petLabel.Text = if equipped then `Mascota: {equipped.Name} x{equipped.Multiplier}` else "Mascota: ninguna [M]"
+		if equipped then
+			local level = Pets.levelFor(equipped.Id, payload.petLevels)
+			local multiplier =
+				Pets.multiplierFor(equipped.Id, Config.Pets, payload.petLevels, Config.PetFusion.BonusPerLevel)
+			petLabel.Text = `Mascota: {equipped.Name} Lv.{level} x{string.format("%.2f", multiplier)}`
+		else
+			petLabel.Text = "Mascota: ninguna [M]"
+		end
 		streakLabel.Text = `Racha: {payload.login.streak} días · récord {payload.login.best} [R]`
 		eventLabel.Text = `Evento: {payload.event.Name} [T]`
 

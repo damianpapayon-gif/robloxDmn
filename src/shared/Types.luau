@@ -52,6 +52,8 @@ export type StatePayload = {
 	petMultiplier: number,
 	equippedPet: string,
 	ownedPets: { string },
+	petLevels: { [string]: number },
+	petCopies: { [string]: number },
 	totalMined: number,
 	totalSold: number,
 	totalEarned: number,

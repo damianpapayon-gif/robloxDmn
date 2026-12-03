@@ -32,13 +32,14 @@ Plugin de Studio: `%LOCALAPPDATA%\Roblox\Plugins\Rojo.rbxm`.
 3. En VS Code, ejecuta la tarea **Rojo: Serve (sync con Studio)** (`Ctrl+Shift+B` o
    *Terminal → Run Task*).
 4. En Studio: pestaña **Plugins** → **Rojo** → **Connect** (`localhost:34872`).
-5. Pulsa **Play** en Studio. Verás en la consola `[Server][Info] Iniciando Robloxdamian v0.10.0`.
+5. Pulsa **Play** en Studio. Verás en la consola `[Server][Info] Iniciando Robloxdamian v0.11.0`.
 
 A partir de ahí, cada archivo que guardes en `src/` se aplica al instante en Studio.
 
-## Prototipo jugable (v0.10.0)
+## Prototipo jugable (v0.11.0)
 
-Loop: **minar → vender → mejorar en la tienda → equipar mascotas → desbloquear zonas → renacer**.
+Loop: **minar → vender → mejorar en la tienda → equipar mascotas → abrir huevos y
+fusionar → desbloquear zonas → renacer**.
 
 - 6 zonas con minerales de distinto valor: 5 $, 15 $, 40 $, 120 $, 400 $ y 1.200 $ por unidad.
 - Cada zona tiene 20 minerales: mantén **E** para minar (reaparecen a los 6 s).
@@ -52,6 +53,7 @@ Loop: **minar → vender → mejorar en la tienda → equipar mascotas → desbl
 - **Pad naranja (RACHA)**: abre la racha diaria (también con la tecla **R**).
 - **Pad rojo (EVENTO)**: abre el evento del día (también con la tecla **T**).
 - **Pad violeta (SEMANAL)**: abre las misiones semanales (también con la tecla **Y**).
+- **Pad amarillo (HUEVOS)**: abre huevos y fusión de mascotas (también con la tecla **H**).
 - **Pad morado (REBIRTH)**: reinicia cash y mochila a cambio de +0.5x de venta
   permanente. Las zonas desbloqueadas y las mascotas se conservan.
 - **Portales**: teletransportan a cada zona; si está bloqueada, la compran con cash.
@@ -60,8 +62,9 @@ Loop: **minar → vender → mejorar en la tienda → equipar mascotas → desbl
   rebirth (se puede apagar en `Config.Fx`).
 - Todo autoritativo en el servidor: el cliente solo pinta el estado.
 - **Datos persistentes** con ProfileStore: cash, nivel, rebirths, mejoras, mascotas,
-  logros, misiones diarias y semanales, racha, zonas desbloqueadas y estadísticas se
-  guardan automáticamente (sesión bloqueada, reintentos y guardado al salir).
+  niveles y copias de fusión, logros, misiones diarias y semanales, racha, zonas
+  desbloqueadas y estadísticas se guardan automáticamente (sesión bloqueada, reintentos
+  y guardado al salir).
 
 ### Tienda de mejoras
 
@@ -94,6 +97,25 @@ llevar una equipada a la vez; el multiplicador se combina con el de rebirth.
 - Las mascotas compradas y la equipada se guardan en el perfil.
 - El **Unicornio** solo aparece en la tienda durante su evento; si lo compras, se queda
   para siempre en tu inventario.
+
+### Huevos y fusión
+
+Los huevos se abren con cash y entregan una mascota al azar según sus probabilidades.
+Las copias repetidas se fusionan para subir el nivel de esa mascota y aumentar su
+multiplicador de venta. Panel con el **pad amarillo (HUEVOS)** o la tecla **H**.
+
+| Huevo | Coste | Recompensas |
+| --- | --- | --- |
+| Huevo común | 25.000 $ | Perro 60 % · Gato 40 % |
+| Huevo raro | 250.000 $ | Gato 55 % · Dragón 35 % · Fénix 10 % |
+
+- La primera mascota que consigues se equipa automáticamente.
+- Cada mascota guarda sus **copias totales** y su **nivel de fusión** en el perfil.
+- Con **3 copias** (la base + 2 repetidas) subes un nivel; se conserva la copia base.
+- Nivel máximo **3**: el multiplicador de la mascota pasa a x1,5 en el nivel 2 y x2
+  en el nivel 3 (bonus configurable en `Config.PetFusion`).
+- La fusión solo gasta copias repetidas: no pierdes la mascota ni su equipamiento.
+- El panel muestra las probabilidades, las copias que tienes y las que faltan.
 
 ### Logros
 
@@ -224,18 +246,18 @@ Ese archivo es el juego completo compilado.
 
 ## Siguientes pasos sugeridos
 
-1. **Huevos y fusión de mascotas**: rarezas al azar y combinar repetidas.
+1. **Huevos de evento y pity**: huevos limitados y garantía tras varias tiradas sin rara.
 2. **Logros de prestigio**: recompensas permanentes por hitos muy altos.
-3. **Balance**: curvas de precio/coste en `Config.Economy`, `Config.Shop`, `Config.Pets` y `Config.Rebirth`.
+3. **Balance**: curvas de precio/coste en `Config.Economy`, `Config.Shop`, `Config.Pets`, `Config.Eggs` y `Config.Rebirth`.
 4. **Analytics**: registrar sesiones/ingresos con algodev o GameAnalytics.
 
 ## Estructura
 
 ```
 src/
-  shared/            Config · Economy · Pets · Achievements · Dailies · Weeklies · Streaks · Events · PlayerData · Remotes · Types
+  shared/            Config · Economy · Eggs · Fusion · Pets · Achievements · Dailies · Weeklies · Streaks · Events · PlayerData · Remotes · Types
   server/            init.server.luau + services/ (Fx, Data, Player, Economy, World)
-  client/            init.client.luau + controllers/ (Hud, Shop, Pet, Achievement, Daily, Weekly, Streak, Event)
+  client/            init.client.luau + controllers/ (Hud, Shop, Pet, Egg, Achievement, Daily, Weekly, Streak, Event)
 tests/               Tests con Lune (lógica pura)
 scripts/check.ps1    Chequeo completo: formato, lint, tipos, build y tests
 default.project.json Mapa carpeta -> jerarquía de Roblox

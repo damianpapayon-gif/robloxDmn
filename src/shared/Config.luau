@@ -30,6 +30,19 @@ export type GameEvent = {
 	PetId: string?,
 }
 
+export type EggDrop = {
+	PetId: string,
+	Weight: number,
+}
+
+export type Egg = {
+	Id: string,
+	Name: string,
+	Description: string,
+	Cost: number,
+	Drops: { EggDrop },
+}
+
 export type Achievement = {
 	Id: string,
 	Name: string,
@@ -111,6 +124,12 @@ export type Config = {
 		},
 	},
 	Pets: { Pet },
+	Eggs: { Egg },
+	PetFusion: {
+		CopiesRequired: number,
+		MaxLevel: number,
+		BonusPerLevel: number,
+	},
 	Achievements: { Achievement },
 	Daily: {
 		Count: number,
@@ -134,7 +153,7 @@ export type Config = {
 local Config: Config = {
 	Game = {
 		Name = "Robloxdamian",
-		Version = "0.10.0",
+		Version = "0.11.0",
 	},
 	Logging = {
 		MinLevel = "Info",
@@ -199,6 +218,35 @@ local Config: Config = {
 			Cost = 500000,
 			EventId = "unicorn_event",
 		},
+	},
+	Eggs = {
+		{
+			Id = "common_egg",
+			Name = "Huevo común",
+			Description = "Perro o Gato",
+			Cost = 25000,
+			Drops = {
+				{ PetId = "dog", Weight = 60 },
+				{ PetId = "cat", Weight = 40 },
+			},
+		},
+		{
+			Id = "rare_egg",
+			Name = "Huevo raro",
+			Description = "Gato, Dragón o Fénix",
+			Cost = 250000,
+			Drops = {
+				{ PetId = "cat", Weight = 55 },
+				{ PetId = "dragon", Weight = 35 },
+				{ PetId = "phoenix", Weight = 10 },
+			},
+		},
+	},
+	PetFusion = {
+		-- Con 3 copias (la base + 2 repetidas) subes la mascota un nivel.
+		CopiesRequired = 3,
+		MaxLevel = 3,
+		BonusPerLevel = 0.5,
 	},
 	Achievements = {
 		{

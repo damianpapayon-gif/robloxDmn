@@ -305,8 +305,16 @@ function PetController.start()
 			local owned = Pets.isOwned(card.id, state.ownedPets)
 			local equipped = state.equippedPet == card.id
 
-			card.infoLabel.Text = `x{pet.Multiplier} en ventas`
-			card.costLabel.Text = if owned then "En tu inventario" else `Coste: ${formatNumber(pet.Cost)}`
+			local level = Pets.levelFor(card.id, state.petLevels)
+			local multiplier = Pets.multiplierFor(card.id, Config.Pets, state.petLevels, Config.PetFusion.BonusPerLevel)
+			local copies = state.petCopies[card.id] or 1
+
+			card.infoLabel.Text = if level > 1
+				then `Lv.{level} · x{string.format("%.2f", multiplier)} en ventas`
+				else `x{string.format("%.2f", multiplier)} en ventas`
+			card.costLabel.Text = if owned
+				then `Copias: {copies}/{Config.PetFusion.CopiesRequired} · fusiona con H`
+				else `Coste: ${formatNumber(pet.Cost)}`
 
 			if equipped then
 				card.actionButton.Text = "QUITAR"

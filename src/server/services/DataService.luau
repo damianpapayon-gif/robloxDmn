@@ -86,8 +86,15 @@ local function loadProfile(player: Player)
 
 	profile:AddUserId(player.UserId)
 	profile:Reconcile()
-	profile.Data =
-		PlayerData.sanitize(profile.Data, #Config.Zones, petIds, achievementIds, dailyMissionIds, weeklyMissionIds)
+	profile.Data = PlayerData.sanitize(
+		profile.Data,
+		#Config.Zones,
+		petIds,
+		achievementIds,
+		dailyMissionIds,
+		weeklyMissionIds,
+		Config.PetFusion.MaxLevel
+	)
 
 	profile.OnSessionEnd:Connect(function()
 		profiles[player] = nil

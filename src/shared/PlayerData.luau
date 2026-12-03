@@ -36,6 +36,8 @@ export type PlayerData = {
 	autoMineLevel: number,
 	ownedPets: { string },
 	equippedPet: string,
+	petLevels: { [string]: number },
+	petCopies: { [string]: number },
 	achievements: { string },
 	daily: DailyProgress,
 	weekly: WeeklyProgress,
@@ -58,6 +60,8 @@ function PlayerData.defaults(): PlayerData
 		autoMineLevel = 0,
 		ownedPets = {},
 		equippedPet = "",
+		petLevels = {},
+		petCopies = {},
 		achievements = {},
 		daily = {
 			day = 0,
@@ -127,6 +131,31 @@ local function sanitizeEquipped(raw: any, owned: { string }): string
 	return ""
 end
 
+--- Niveles de fusión: solo mascotas poseídas, entre 1 y el máximo.
+local function sanitizePetLevels(raw: any, owned: { string }, maxLevel: number): { [string]: number }
+	local data: any = if type(raw) == "table" then raw else {}
+	local cap = math.max(math.floor(maxLevel), 1)
+	local result: { [string]: number } = {}
+
+	for _, id in owned do
+		result[id] = math.clamp(sanitizeNumber(data[id], 1, 1), 1, cap)
+	end
+
+	return result
+end
+
+--- Copias totales por mascota: al menos 1 si la posees.
+local function sanitizePetCopies(raw: any, owned: { string }): { [string]: number }
+	local data: any = if type(raw) == "table" then raw else {}
+	local result: { [string]: number } = {}
+
+	for _, id in owned do
+		result[id] = sanitizeNumber(data[id], 1, 1)
+	end
+
+	return result
+end
+
 local function sanitizeDaily(raw: any, missionIds: { string }?): DailyProgress
 	local data: any = if type(raw) == "table" then raw else {}
 
@@ -193,11 +222,13 @@ function PlayerData.sanitize(
 	petIds: { string }?,
 	achievementIds: { string }?,
 	dailyMissionIds: { string }?,
-	weeklyMissionIds: { string }?
+	weeklyMissionIds: { string }?,
+	fusionMaxLevel: number?
 ): PlayerData
 	local defaults = PlayerData.defaults()
 	local data: any = if type(raw) == "table" then raw else {}
 	local ownedPets = sanitizeIds(data.ownedPets, petIds)
+	local maxPetLevel = fusionMaxLevel or 1
 
 	return {
 		cash = sanitizeNumber(data.cash, defaults.cash, 0),
@@ -207,6 +238,8 @@ function PlayerData.sanitize(
 		autoMineLevel = sanitizeNumber(data.autoMineLevel, defaults.autoMineLevel, 0),
 		ownedPets = ownedPets,
 		equippedPet = sanitizeEquipped(data.equippedPet, ownedPets),
+		petLevels = sanitizePetLevels(data.petLevels, ownedPets, maxPetLevel),
+		petCopies = sanitizePetCopies(data.petCopies, ownedPets),
 		achievements = sanitizeIds(data.achievements, achievementIds),
 		daily = sanitizeDaily(data.daily, dailyMissionIds),
 		weekly = sanitizeWeekly(data.weekly, weeklyMissionIds),
