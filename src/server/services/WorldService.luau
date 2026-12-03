@@ -744,25 +744,24 @@ end
 
 local function buildZone(parent: Instance, zoneIndex: number)
 	local zone = Config.Zones[zoneIndex]
-	local center = zoneCenter(zoneIndex)
 	local frame = zoneFrame(zoneIndex)
 	local color = ZONE_COLORS[zoneIndex] or ZONE_COLORS[1]
 	local floorColor = ZONE_FLOOR_COLORS[zoneIndex] or ZONE_FLOOR_COLORS[1]
 	local floorMaterial = ZONE_FLOOR_MATERIALS[zoneIndex] or Enum.Material.Ground
 
-	createPartAt(
+	createPart(
 		parent,
 		`Zone{zoneIndex}Base`,
 		Vector3.new(122, 0.5, 122),
-		Vector3.new(center.X, 0.1, center.Z),
+		frame * CFrame.new(0, 0.1, 0),
 		Color3.fromRGB(54, 56, 64),
 		Enum.Material.Ground
 	)
-	createPartAt(
+	createPart(
 		parent,
 		`Zone{zoneIndex}Floor`,
 		Vector3.new(112, ZONE_TOP, 112),
-		Vector3.new(center.X, ZONE_TOP / 2, center.Z),
+		frame * CFrame.new(0, ZONE_TOP / 2, 0),
 		floorColor,
 		floorMaterial
 	)
