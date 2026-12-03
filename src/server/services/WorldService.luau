@@ -785,11 +785,11 @@ local function buildZone(parent: Instance, zoneIndex: number)
 		Color3.fromRGB(48, 50, 60),
 		Enum.Material.Metal
 	)
-	local sign = createPartAt(
+	local sign = createPart(
 		parent,
 		`Zone{zoneIndex}Sign`,
 		Vector3.new(12, 2.5, 0.4),
-		signPosition,
+		frame * CFrame.new(0, 4, -30),
 		Color3.fromRGB(24, 26, 34),
 		Enum.Material.SmoothPlastic
 	)
