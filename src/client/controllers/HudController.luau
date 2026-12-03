@@ -127,7 +127,7 @@ function HudController.start()
 	hint.BackgroundTransparency = 1
 	hint.Font = Enum.Font.GothamMedium
 	hint.Text =
-		"E: minar · Verde: vender · Azul/B: tienda · M: mascotas · H: huevos y fusión\nK: misiones · Y: semanal · R: racha · T: evento · L: logros · Morado: rebirth · Portales: zonas"
+		"E: minar · Verde: vender · Azul/B: tienda · M: mascotas · H: huevos y fusión\nK: misiones · Y: semanal · R: racha · T: evento · L: logros · Monumento: rebirth · Portales: zonas"
 	hint.TextColor3 = Color3.fromRGB(235, 235, 235)
 	hint.TextSize = 14
 	hint.TextStrokeTransparency = 0.6

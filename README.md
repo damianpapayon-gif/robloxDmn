@@ -32,31 +32,32 @@ Plugin de Studio: `%LOCALAPPDATA%\Roblox\Plugins\Rojo.rbxm`.
 3. En VS Code, ejecuta la tarea **Rojo: Serve (sync con Studio)** (`Ctrl+Shift+B` o
    *Terminal → Run Task*).
 4. En Studio: pestaña **Plugins** → **Rojo** → **Connect** (`localhost:34872`).
-5. Pulsa **Play** en Studio. Verás en la consola `[Server][Info] Iniciando Robloxdamian v0.11.0`.
+5. Pulsa **Play** en Studio. Verás en la consola `[Server][Info] Iniciando Robloxdamian v0.12.0`.
 
 A partir de ahí, cada archivo que guardes en `src/` se aplica al instante en Studio.
 
-## Prototipo jugable (v0.11.0)
+## Prototipo jugable (v0.12.0)
 
 Loop: **minar → vender → mejorar en la tienda → equipar mascotas → abrir huevos y
 fusionar → desbloquear zonas → renacer**.
 
 - 6 zonas con minerales de distinto valor: 5 $, 15 $, 40 $, 120 $, 400 $ y 1.200 $ por unidad.
 - Cada zona tiene 20 minerales: mantén **E** para minar (reaparecen a los 6 s).
-- **Pad verde (VENDER)**: vende todo el mineral; cada zona paga su valor y se aplica
+- **Kiosco verde (VENDER)**: vende todo el mineral; cada zona paga su valor y se aplica
   el multiplicador de rebirth.
-- **Pad azul (TIENDA)**: abre la tienda de mejoras (también con la tecla **B** o el
+- **Kiosco azul (TIENDA)**: abre la tienda de mejoras (también con la tecla **B** o el
   botón de abajo a la derecha).
-- **Pad rosa (MASCOTAS)**: abre el panel de mascotas (también con la tecla **M**).
-- **Pad dorado (LOGROS)**: abre el panel de logros (también con la tecla **L**).
-- **Pad celeste (MISIONES)**: abre las misiones diarias (también con la tecla **K**).
-- **Pad naranja (RACHA)**: abre la racha diaria (también con la tecla **R**).
-- **Pad rojo (EVENTO)**: abre el evento del día (también con la tecla **T**).
-- **Pad violeta (SEMANAL)**: abre las misiones semanales (también con la tecla **Y**).
-- **Pad amarillo (HUEVOS)**: abre huevos y fusión de mascotas (también con la tecla **H**).
-- **Pad morado (REBIRTH)**: reinicia cash y mochila a cambio de +0.5x de venta
+- **Kiosco rosa (MASCOTAS)**: abre el panel de mascotas (también con la tecla **M**).
+- **Kiosco dorado (LOGROS)**: abre el panel de logros (también con la tecla **L**).
+- **Kiosco celeste (DIARIAS)**: abre las misiones diarias (también con la tecla **K**).
+- **Kiosco naranja (RACHA)**: abre la racha diaria (también con la tecla **R**).
+- **Kiosco rojo (EVENTO)**: abre el evento del día (también con la tecla **T**).
+- **Kiosco violeta (SEMANAL)**: abre las misiones semanales (también con la tecla **Y**).
+- **Kiosco amarillo (HUEVOS)**: abre huevos y fusión de mascotas (también con la tecla **H**).
+- **Monumento central (RENACER)**: reinicia cash y mochila a cambio de +0.5x de venta
   permanente. Las zonas desbloqueadas y las mascotas se conservan.
-- **Portales**: teletransportan a cada zona; si está bloqueada, la compran con cash.
+- **Portales**: al final de cada camino, teletransportan a su zona; si está bloqueada,
+  la compran con cash.
 - HUD con cash, mineral/capacidad, nivel, rebirth, mascota, racha, evento, semanal y avisos.
 - **Efectos**: chispas al minar/vender/mejorar, "+cash" flotante, sonidos y aviso de
   rebirth (se puede apagar en `Config.Fx`).
@@ -65,6 +66,27 @@ fusionar → desbloquear zonas → renacer**.
   niveles y copias de fusión, logros, misiones diarias y semanales, racha, zonas
   desbloqueadas y estadísticas se guardan automáticamente (sesión bloqueada, reintentos
   y guardado al salir).
+
+### Mundo visual
+
+El mundo se genera por código en `WorldService.luau`, sin depender de un mapa hecho en
+Studio. Al entrar verás una plaza circular con un monumento luminoso, nueve kioscos
+alrededor y seis caminos que llevan a zonas con tema propio:
+
+| Zona | Tema visual | Mineral |
+| --- | --- | --- |
+| Cantera | Pradera con árboles y rocas | 5 $ |
+| Cueva | Roca oscura y estalagmitas | 15 $ |
+| Volcán | Basalto, lava y humo | 40 $ |
+| Cristal | Hielo y cristales luminosos | 120 $ |
+| Abismo | Rocas flotantes y cristales violetas | 400 $ |
+| Estelar | Orbes flotantes y luz azul | 1.200 $ |
+
+Las zonas tienen suelo, bordes de neón, carteles, decoración, partículas y luces. La
+plaza añade farolas, árboles, el cartel de bienvenida y un portal por zona alineado con
+su camino. La iluminación global (atmósfera, bloom y corrección de color) también se
+configura desde código. Los minerales son racimos de cristal que reaparecen con un
+fundido.
 
 ### Tienda de mejoras
 
@@ -102,7 +124,7 @@ llevar una equipada a la vez; el multiplicador se combina con el de rebirth.
 
 Los huevos se abren con cash y entregan una mascota al azar según sus probabilidades.
 Las copias repetidas se fusionan para subir el nivel de esa mascota y aumentar su
-multiplicador de venta. Panel con el **pad amarillo (HUEVOS)** o la tecla **H**.
+multiplicador de venta. Panel con el **kiosco amarillo (HUEVOS)** o la tecla **H**.
 
 | Huevo | Coste | Recompensas |
 | --- | --- | --- |
@@ -120,7 +142,7 @@ multiplicador de venta. Panel con el **pad amarillo (HUEVOS)** o la tecla **H**.
 ### Logros
 
 Se completan automáticamente, pagan su recompensa en cash y quedan guardados en el
-perfil. Se consultan con el **pad dorado (LOGROS)** o la tecla **L**.
+perfil. Se consultan con el **kiosco dorado (LOGROS)** o la tecla **L**.
 
 | Logro | Requisito | Recompensa |
 | --- | --- | --- |
@@ -138,7 +160,7 @@ El panel muestra el progreso actual y marca en verde los completados.
 
 Cada día (UTC) se eligen **3 misiones** de un pool de 8, de forma determinista: todos
 los jugadores ven las mismas. El progreso se reinicia al cambiar el día y las
-recompensas se reclaman manualmente desde el panel (**pad celeste** o tecla **K**).
+recompensas se reclaman manualmente desde el panel (**kiosco celeste** o tecla **K**).
 
 | Misión | Objetivo | Recompensa |
 | --- | --- | --- |
@@ -157,7 +179,7 @@ El progreso diario se guarda en el perfil y solo se reinicia cuando cambia el d�
 
 Cada lunes (UTC) se eligen **3 retos** de un pool de 8, iguales para todos los
 jugadores. Son objetivos más largos y pagan recompensas mucho mayores. Se reclaman
-desde el panel (**pad violeta** o tecla **Y**).
+desde el panel (**kiosco violeta** o tecla **Y**).
 
 | Misión | Objetivo | Recompensa |
 | --- | --- | --- |
@@ -187,13 +209,13 @@ Si pasas un día sin entrar, la racha vuelve a 1; el récord se conserva.
 | 6 | 10.000 $ |
 | 7 | 20.000 $ |
 
-Al llegar al día 8 el ciclo vuelve al premio del día 1. El panel (**pad naranja** o
+Al llegar al día 8 el ciclo vuelve al premio del día 1. El panel (**kiosco naranja** o
 tecla **R**) muestra la racha actual, el récord y los premios del ciclo.
 
 ### Eventos temporales
 
 Cada día (UTC) hay un evento activo, igual para todos los servidores. El panel
-(**pad rojo** o tecla **T**) muestra el bonus y una cuenta atrás hasta el siguiente.
+(**kiosco rojo** o tecla **T**) muestra el bonus y una cuenta atrás hasta el siguiente.
 
 | Evento | Efecto |
 | --- | --- |
@@ -210,6 +232,7 @@ limitada que compres sí se guarda y se puede equipar después.
 Los efectos se crean desde el servidor para que los vean todos los jugadores:
 chispas al minar, vender, mejorar o desbloquear una zona; texto flotante con la
 ganancia; sonidos con una pequeña variación de tono; y explosión morada al renacer.
+El mundo añade además partículas ambientales en cristales, portales y el monumento.
 
 - Se desactivan con `Config.Fx.Enabled = false`.
 - Los audios se cambian en `Config.Fx.Sounds`. Por defecto usa sonidos incluidos en el
@@ -248,8 +271,9 @@ Ese archivo es el juego completo compilado.
 
 1. **Huevos de evento y pity**: huevos limitados y garantía tras varias tiradas sin rara.
 2. **Logros de prestigio**: recompensas permanentes por hitos muy altos.
-3. **Balance**: curvas de precio/coste en `Config.Economy`, `Config.Shop`, `Config.Pets`, `Config.Eggs` y `Config.Rebirth`.
-4. **Analytics**: registrar sesiones/ingresos con algodev o GameAnalytics.
+3. **Mundo**: más decoración, sonido ambiental y efectos de clima por zona.
+4. **Balance**: curvas de precio/coste en `Config.Economy`, `Config.Shop`, `Config.Pets`, `Config.Eggs` y `Config.Rebirth`.
+5. **Analytics**: registrar sesiones/ingresos con algodev o GameAnalytics.
 
 ## Estructura
 
