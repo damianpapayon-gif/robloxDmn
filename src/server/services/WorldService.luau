@@ -156,7 +156,7 @@ local function createLabel(parent: Instance, text: string, offsetY: number): Bil
 	billboard.Name = "Label"
 	billboard.Size = UDim2.fromOffset(260, 56)
 	billboard.StudsOffsetWorldSpace = Vector3.new(0, offsetY, 0)
-	billboard.AlwaysOnTop = true
+	billboard.AlwaysOnTop = false
 	billboard.MaxDistance = 160
 	billboard.Parent = parent
 
