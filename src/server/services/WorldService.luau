@@ -10,7 +10,9 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Logger = require(Shared:WaitForChild("Logger"))
+local Remotes = require(Shared:WaitForChild("Remotes"))
 
+local DataService = require(script.Parent.DataService)
 local EconomyService = require(script.Parent.EconomyService)
 local FxService = require(script.Parent.FxService)
 
@@ -19,6 +21,9 @@ local log = Logger.new("WorldService")
 local WorldService = {
 	name = "WorldService",
 }
+
+--- Se rellena en start(); los pads lo usan para abrir el menú de atajos.
+local openShortcutsEvent: RemoteEvent? = nil
 
 local ZONE_COUNT = #Config.Zones
 local CELL_DEPTH = 140
@@ -162,6 +167,12 @@ local function teleportPlayer(player: Player, position: Vector3)
 		return
 	end
 	character:PivotTo(CFrame.new(position))
+end
+
+--- Zona desbloqueada para ese jugador (la Cantera es gratis y siempre lo está).
+local function isZoneUnlockedFor(player: Player, zoneIndex: number): boolean
+	local data = DataService.getData(player)
+	return data ~= nil and table.find(data.unlockedZones, zoneIndex) ~= nil
 end
 
 local function createLabel(parent: Instance, text: string, offsetY: number): BillboardGui
@@ -495,6 +506,8 @@ type OreState = {
 
 local ores: { [number]: OreState } = {}
 local lastSwing: { [Player]: number } = {}
+local lastGateBlocked: { [Player]: number } = {}
+local lastTravel: { [Player]: number } = {}
 
 local function createOreBar(core: Part, health: number): (BillboardGui, Frame, TextLabel)
 	local billboard = Instance.new("BillboardGui")
@@ -731,8 +744,45 @@ local function createGate(parent: Instance, zoneIndex: number)
 		Enum.Material.Neon
 	)
 	barrier.Transparency = 0
+	-- La compuerta se cruza caminando: la cortina es solo visual y la zona se
+	-- valida justo al otro lado con un pasillo de comprobación invisible.
+	barrier.CanCollide = false
 	addLight(barrier, nextTheme.Accent, 1.6, 22)
 	addSparkles(barrier, nextTheme.Accent, 6)
+
+	local check = createPartAt(
+		parent,
+		`GateCheck{zoneIndex}`,
+		Vector3.new(GATE_WIDTH, GATE_HEIGHT, 2),
+		Vector3.new(0, FLOOR_TOP + GATE_HEIGHT / 2, boundary - WALL_THICKNESS / 2 - 1),
+		nextTheme.Accent,
+		Enum.Material.SmoothPlastic
+	)
+	check.Transparency = 1
+	check.CanCollide = false
+	check.CanTouch = true
+	check.Touched:Connect(function(hit: BasePart)
+		local character = hit:FindFirstAncestorOfClass("Model")
+		if not character or not character:IsA("Model") then
+			return
+		end
+
+		local player = Players:GetPlayerFromCharacter(character)
+		if not player or isZoneUnlockedFor(player, zoneIndex) then
+			return
+		end
+
+		local now = os.clock()
+		local previous = lastGateBlocked[player]
+		if previous and now - previous < 1.5 then
+			return
+		end
+		lastGateBlocked[player] = now
+
+		local cost = if nextZone.UnlockCost <= 0 then "gratis" else `por {nextZone.UnlockCost} $`
+		EconomyService.notify(player, `{nextZone.Name} está bloqueada · desbloquéala en la compuerta ({cost})`)
+		teleportPlayer(player, Vector3.new(0, 3, boundary + 22))
+	end)
 
 	local frameZ = boundary + WALL_THICKNESS / 2 + 0.35
 	for side = -1, 1, 2 do
@@ -774,14 +824,13 @@ local function createGate(parent: Instance, zoneIndex: number)
 		nextTheme.Accent,
 		Enum.Material.SmoothPlastic
 	)
-	createLabel(pad, "AVANZAR", 3.2)
-	local prompt = createPrompt(pad, "Avanzar", `{nextZone.Name} · {costText}`, 0.4, 10)
+	local padLabel = if nextZone.UnlockCost <= 0 then "ENTRAR" else "DESBLOQUEAR"
+	createLabel(pad, padLabel, 3.2)
+	local prompt = createPrompt(pad, padLabel, `{nextZone.Name} · {costText}`, 0.4, 10)
 	prompt.Triggered:Connect(function(player: Player)
-		if EconomyService.enterZone(player, zoneIndex) then
-			local arrival = zoneArrival(zoneIndex)
-			teleportPlayer(player, arrival)
-			FxService.burst(arrival, nextTheme.Accent, 24)
-			FxService.playSound(arrival, Config.Fx.Sounds.Upgrade, 0.4)
+		local wasUnlocked = isZoneUnlockedFor(player, zoneIndex)
+		if EconomyService.enterZone(player, zoneIndex) and wasUnlocked then
+			EconomyService.notify(player, `{nextZone.Name} ya está abierta · cruza caminando`)
 		end
 	end)
 
@@ -1077,6 +1126,20 @@ local function buildShopPlatform(parent: Instance, centerZ: number)
 		0,
 		function(player)
 			EconomyService.sell(player)
+		end
+	)
+
+	createServicePad(
+		parent,
+		Vector3.new(-30, 0, centerZ + 52),
+		Color3.fromRGB(140, 110, 240),
+		"ATAJOS",
+		"Abrir atajos",
+		0,
+		function(player)
+			if openShortcutsEvent then
+				openShortcutsEvent:FireClient(player)
+			end
 		end
 	)
 
@@ -1410,9 +1473,51 @@ local function buildWorld(): Folder
 end
 
 function WorldService.start()
+	openShortcutsEvent = Remotes.getOrCreateEvent("OpenShortcuts")
+	local travelToZoneFunction = Remotes.getOrCreateFunction("TravelToZone")
+	travelToZoneFunction.OnServerInvoke = function(player: Player, zoneIndex: any): (boolean, string)
+		if type(zoneIndex) ~= "number" or zoneIndex % 1 ~= 0 then
+			return false, "Zona inválida"
+		end
+
+		local now = os.clock()
+		local previous = lastTravel[player]
+		if previous and now - previous < 1 then
+			return false, "Espera un momento"
+		end
+		lastTravel[player] = now
+
+		-- 0 es el campamento de tiendas; 1-6 son las zonas mineras.
+		if zoneIndex == 0 then
+			teleportPlayer(player, SPAWN_POSITION)
+			FxService.burst(SPAWN_POSITION, Color3.fromRGB(150, 120, 255), 24)
+			FxService.playSound(SPAWN_POSITION, Config.Fx.Sounds.Upgrade, 0.4)
+			EconomyService.notify(player, "Atajo: campamento")
+			return true, "Campamento"
+		end
+
+		local zone = Config.Zones[zoneIndex]
+		if not zone then
+			return false, "Zona inválida"
+		end
+		if not isZoneUnlockedFor(player, zoneIndex) then
+			return false, `{zone.Name} está bloqueada`
+		end
+
+		local arrival = zoneArrival(zoneIndex)
+		local theme = THEMES[zoneIndex] or THEMES[1]
+		teleportPlayer(player, arrival)
+		FxService.burst(arrival, theme.Accent, 24)
+		FxService.playSound(arrival, Config.Fx.Sounds.Upgrade, 0.4)
+		EconomyService.notify(player, `Atajo: {zone.Name}`)
+		return true, zone.Name
+	end
+
 	buildWorld()
 	Players.PlayerRemoving:Connect(function(player: Player)
 		lastSwing[player] = nil
+		lastGateBlocked[player] = nil
+		lastTravel[player] = nil
 	end)
 	local oreCount = 20 * ZONE_COUNT
 	log:info(`Mundo lineal listo: {ZONE_COUNT} zonas ocultas en fila y {oreCount} minerales`)

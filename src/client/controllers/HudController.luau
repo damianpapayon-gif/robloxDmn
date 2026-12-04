@@ -137,7 +137,7 @@ function HudController.start()
 	hint.BackgroundTransparency = 1
 	hint.Font = Enum.Font.GothamMedium
 	hint.Text =
-		"Clic/tap sobre el mineral: picar · Verde: vender · Azul/B: tienda · P: picos · M: mascotas · H: huevos\nK: misiones · Y: semanal · R: racha · T: evento · L: logros · Monumento: rebirth · Compuertas: avanzar"
+		"Clic/tap sobre el mineral: picar · Verde: vender · Azul/B: tienda · P: picos · M: mascotas · H: huevos\nK: misiones · Y: semanal · R: racha · T: evento · L: logros · Z: atajos · Compuertas: cruza caminando si están desbloqueadas"
 	hint.TextColor3 = Color3.fromRGB(235, 235, 235)
 	hint.TextSize = 14
 	hint.TextStrokeTransparency = 0.6

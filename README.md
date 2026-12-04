@@ -32,11 +32,11 @@ Plugin de Studio: `%LOCALAPPDATA%\Roblox\Plugins\Rojo.rbxm`.
 3. En VS Code, ejecuta la tarea **Rojo: Serve (sync con Studio)** (`Ctrl+Shift+B` o
    *Terminal → Run Task*).
 4. En Studio: pestaña **Plugins** → **Rojo** → **Connect** (`localhost:34872`).
-5. Pulsa **Play** en Studio. Verás en la consola `[Server][Info] Iniciando Robloxdamian v0.15.0`.
+5. Pulsa **Play** en Studio. Verás en la consola `[Server][Info] Iniciando Robloxdamian v0.16.0`.
 
 A partir de ahí, cada archivo que guardes en `src/` se aplica al instante en Studio.
 
-## Prototipo jugable (v0.15.0)
+## Prototipo jugable (v0.16.0)
 
 Loop: **picar mineral → vender → comprar picos y mejoras → equipar mascotas → abrir
 huevos y fusionar → desbloquear zonas → renacer**.
@@ -56,7 +56,11 @@ huevos y fusionar → desbloquear zonas → renacer**.
 - **Monumento del campamento (RENACER)**: reinicia cash y mochila a cambio de +0.5x de
   venta permanente. Las zonas desbloqueadas, las mascotas y los picos se conservan.
 - **Compuertas**: el campamento y cada zona tienen una compuerta al fondo que oculta la
-  siguiente. Si está bloqueada, se compra con cash; al avanzar te deja justo al otro lado.
+  siguiente. Si está bloqueada, se compra con cash desde su pad; después se cruza
+  **caminando**, sin teletransportes. La cortina de neón se atraviesa y el servidor
+  comprueba el desbloqueo al otro lado.
+- **Atajos (botón ATAJOS, tecla Z o pad violeta del campamento)**: abre una lista para
+  viajar al campamento o a cualquier zona ya desbloqueada sin recorrer el mapa.
 - **Pad BASE** en todas las zonas (1-6): vuelve al campamento sin recorrer todo el mapa.
   Cada zona tiene además su **pad VENDER** para vaciar la mochila sin retroceder.
 - HUD con cash, mineral/capacidad, nivel, rebirth, mascota, pico, racha, evento, semanal y avisos.
@@ -74,16 +78,22 @@ El mundo se genera por código en `WorldService.luau`, sin depender de un mapa h
 Studio. Hay **siete celdas alineadas en línea recta**: primero el campamento de tiendas y
 después las seis zonas mineras. Todas están separadas por muros de cañón: desde el
 campamento no se ve la Cantera, desde la Cantera no se ve la Cueva, y así con todas. La
-única forma de avanzar es la compuerta del fondo de cada celda.
+forma normal de avanzar es cruzar caminando la compuerta del fondo de cada celda; el menú
+de atajos sirve para volver rápido a zonas que ya desbloqueaste.
 
 - Empiezas en el **campamento de tiendas**, una plataforma de servicios con el spawn, el
-  monumento de rebirth, el pad de venta y la fila de kioscos. No contiene minerales.
-- Al cruzar su compuerta llegas a la **Cantera (zona 1)**, que ya es solo minería: 20
-  minerales y los pads de VENDER/BASE. Las zonas 2-6 siguen el mismo patrón.
+  monumento de rebirth, el pad de venta, el pad de atajos y la fila de kioscos. No
+  contiene minerales.
+- Al cruzar su compuerta **caminando** llegas a la **Cantera (zona 1)**, que ya es solo
+  minería: 20 minerales y los pads de VENDER/BASE. Las zonas 2-6 siguen el mismo patrón.
 - Cada zona tiene **20 minerales** repartidos en dos racimos laterales, dejando libre el
   camino central que lleva a la siguiente compuerta.
-- La compuerta tiene un **muro alto, un arco de neón y una barrera opaca**: la celda
-  siguiente queda tapada hasta que avanzas. Si no está desbloqueada, muestra su coste.
+- La compuerta tiene un **muro alto, un arco de neón y una cortina opaca**: la celda
+  siguiente queda tapada hasta que la cruzas caminando. Si tu zona está bloqueada,
+  muestra su coste y te devuelve al pad.
+- El botón **ATAJOS [Z]** (o el pad violeta del campamento) permite viajar al campamento
+  o a cualquier zona desbloqueada. Es el único teletransporte del mapa: el recorrido
+  normal siempre se hace caminando.
 - Todas las zonas (1-6) incluyen un **pad BASE** para volver al campamento y un **pad
   VENDER** para vaciar la mochila sin tener que retroceder.
 
