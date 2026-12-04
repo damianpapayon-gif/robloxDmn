@@ -32,32 +32,27 @@ Plugin de Studio: `%LOCALAPPDATA%\Roblox\Plugins\Rojo.rbxm`.
 3. En VS Code, ejecuta la tarea **Rojo: Serve (sync con Studio)** (`Ctrl+Shift+B` o
    *Terminal → Run Task*).
 4. En Studio: pestaña **Plugins** → **Rojo** → **Connect** (`localhost:34872`).
-5. Pulsa **Play** en Studio. Verás en la consola `[Server][Info] Iniciando Robloxdamian v0.12.0`.
+5. Pulsa **Play** en Studio. Verás en la consola `[Server][Info] Iniciando Robloxdamian v0.13.0`.
 
 A partir de ahí, cada archivo que guardes en `src/` se aplica al instante en Studio.
 
-## Prototipo jugable (v0.12.0)
+## Prototipo jugable (v0.13.0)
 
 Loop: **minar → vender → mejorar en la tienda → equipar mascotas → abrir huevos y
 fusionar → desbloquear zonas → renacer**.
 
 - 6 zonas con minerales de distinto valor: 5 $, 15 $, 40 $, 120 $, 400 $ y 1.200 $ por unidad.
 - Cada zona tiene 20 minerales: mantén **E** para minar (reaparecen a los 6 s).
-- **Kiosco verde (VENDER)**: vende todo el mineral; cada zona paga su valor y se aplica
+- **Pad verde (VENDER)**: vende todo el mineral; cada zona paga su valor y se aplica
   el multiplicador de rebirth.
-- **Kiosco azul (TIENDA)**: abre la tienda de mejoras (también con la tecla **B** o el
-  botón de abajo a la derecha).
-- **Kiosco rosa (MASCOTAS)**: abre el panel de mascotas (también con la tecla **M**).
-- **Kiosco dorado (LOGROS)**: abre el panel de logros (también con la tecla **L**).
-- **Kiosco celeste (DIARIAS)**: abre las misiones diarias (también con la tecla **K**).
-- **Kiosco naranja (RACHA)**: abre la racha diaria (también con la tecla **R**).
-- **Kiosco rojo (EVENTO)**: abre el evento del día (también con la tecla **T**).
-- **Kiosco violeta (SEMANAL)**: abre las misiones semanales (también con la tecla **Y**).
-- **Kiosco amarillo (HUEVOS)**: abre huevos y fusión de mascotas (también con la tecla **H**).
-- **Monumento central (RENACER)**: reinicia cash y mochila a cambio de +0.5x de venta
-  permanente. Las zonas desbloqueadas y las mascotas se conservan.
-- **Portales**: al final de cada camino, teletransportan a su zona; si está bloqueada,
-  la compran con cash.
+- **Campamento base**: kiosco azul (TIENDA, también tecla **B** o botón), rosa
+  (MASCOTAS, **M**), amarillo (HUEVOS, **H**), dorado (LOGROS, **L**), celeste
+  (DIARIAS, **K**), violeta (SEMANAL, **Y**), naranja (RACHA, **R**) y rojo (EVENTO, **T**).
+- **Monumento del campamento (RENACER)**: reinicia cash y mochila a cambio de +0.5x de
+  venta permanente. Las zonas desbloqueadas y las mascotas se conservan.
+- **Compuertas**: al fondo de cada zona hay una compuerta que oculta la siguiente.
+  Si está bloqueada, se compra con cash; al avanzar te deja justo al otro lado.
+- **Pad BASE** en las zonas 2-6: vuelve al campamento sin recorrer todo el mapa.
 - HUD con cash, mineral/capacidad, nivel, rebirth, mascota, racha, evento, semanal y avisos.
 - **Efectos**: chispas al minar/vender/mejorar, "+cash" flotante, sonidos y aviso de
   rebirth (se puede apagar en `Config.Fx`).
@@ -70,8 +65,18 @@ fusionar → desbloquear zonas → renacer**.
 ### Mundo visual
 
 El mundo se genera por código en `WorldService.luau`, sin depender de un mapa hecho en
-Studio. Al entrar verás una plaza circular con un monumento luminoso, nueve kioscos
-alrededor y seis caminos que llevan a zonas con tema propio:
+Studio. Las seis zonas están alineadas en línea recta y separadas por muros de cañón:
+desde la zona 1 no se ve la zona 2, y así con todas. La única forma de avanzar es la
+compuerta del fondo de cada zona.
+
+- Empiezas en el **campamento base** (zona 1), con el spawn, el monumento de rebirth,
+  el pad de venta y la fila de kioscos de servicios.
+- Cada zona tiene **20 minerales** repartidos en dos racimos laterales, dejando libre el
+  camino central que lleva a la siguiente compuerta.
+- La compuerta tiene un **muro alto, un arco de neón y una barrera opaca**: la zona
+  siguiente queda tapada hasta que avanzas. Si no está desbloqueada, muestra su coste.
+- Las zonas 2-6 incluyen un **pad BASE** para volver al campamento y un **pad VENDER**
+  para vaciar la mochila sin tener que retroceder.
 
 | Zona | Tema visual | Mineral |
 | --- | --- | --- |
@@ -82,11 +87,10 @@ alrededor y seis caminos que llevan a zonas con tema propio:
 | Abismo | Rocas flotantes y cristales violetas | 400 $ |
 | Estelar | Orbes flotantes y luz azul | 1.200 $ |
 
-Las zonas tienen suelo, bordes de neón, carteles, decoración, partículas y luces. La
-plaza añade farolas, árboles, el cartel de bienvenida y un portal por zona alineado con
-su camino. La iluminación global (atmósfera, bloom y corrección de color) también se
-configura desde código. Los minerales son racimos de cristal que reaparecen con un
-fundido.
+Cada zona tiene suelo propio, paredes de cañón, bordes de neón, carteles, farolas,
+decoración, partículas y luces. La iluminación global (atmósfera, bloom y corrección de
+color) también se configura desde código. Los minerales son racimos de cristal que
+reaparecen con un fundido.
 
 ### Tienda de mejoras
 
@@ -232,7 +236,7 @@ limitada que compres sí se guarda y se puede equipar después.
 Los efectos se crean desde el servidor para que los vean todos los jugadores:
 chispas al minar, vender, mejorar o desbloquear una zona; texto flotante con la
 ganancia; sonidos con una pequeña variación de tono; y explosión morada al renacer.
-El mundo añade además partículas ambientales en cristales, portales y el monumento.
+El mundo añade además partículas ambientales en cristales, compuertas y el monumento.
 
 - Se desactivan con `Config.Fx.Enabled = false`.
 - Los audios se cambian en `Config.Fx.Sounds`. Por defecto usa sonidos incluidos en el

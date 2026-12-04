@@ -1,7 +1,6 @@
 --!strict
--- Mundo visual del simulador: plaza central con kioscos y portales, caminos y
--- 6 zonas temáticas. Todo se genera por código para no depender de Studio.
--- La lógica de economía sigue viviendo en EconomyService.
+-- Mundo lineal: las zonas se suceden en línea recta y cada muro de cañón tapa
+-- la zona siguiente. Todo se genera por código; la economía vive en EconomyService.
 
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -21,73 +20,91 @@ local WorldService = {
 	name = "WorldService",
 }
 
-local ORE_ROWS = 4
-local ORE_COLUMNS = 5
-local ORE_SPACING = 9
-local ZONE_RADIUS = 185
-local PLAZA_RADIUS = 62
-local PORTAL_RADIUS = 52
-local KIOSK_RADIUS = 34
-local FLOOR_SIZE = 560
-local PLAZA_TOP = 0.6
-local ZONE_TOP = 0.6
-local SPAWN_POSITION = Vector3.new(0, 3, 54)
+local ZONE_COUNT = #Config.Zones
+local CELL_DEPTH = 140
+local ZONE_WIDTH = 140
+local ZONE_DEPTH = 132
+local FLOOR_TOP = 0.6
+local SIDE_WALL_HEIGHT = 34
+local SIDE_WALL_THICKNESS = 8
+local WALL_HEIGHT = 40
+local WALL_THICKNESS = 16
+local WALL_WIDTH = 168
+local GATE_WIDTH = 14
+local GATE_HEIGHT = 16
+local FIRST_WALL_Z = 70
 
-local ZONE_COLORS = {
-	Color3.fromRGB(150, 170, 140),
-	Color3.fromRGB(175, 135, 100),
-	Color3.fromRGB(235, 95, 45),
-	Color3.fromRGB(95, 210, 235),
-	Color3.fromRGB(145, 90, 210),
-	Color3.fromRGB(125, 175, 255),
+type Theme = {
+	Accent: Color3,
+	Floor: Color3,
+	FloorMaterial: Enum.Material,
+	Wall: Color3,
+	WallMaterial: Enum.Material,
+	OreMaterial: Enum.Material,
 }
 
-local ZONE_FLOOR_COLORS = {
-	Color3.fromRGB(86, 122, 82),
-	Color3.fromRGB(82, 68, 60),
-	Color3.fromRGB(58, 48, 48),
-	Color3.fromRGB(150, 210, 230),
-	Color3.fromRGB(48, 38, 62),
-	Color3.fromRGB(55, 65, 105),
+local THEMES: { Theme } = {
+	{
+		Accent = Color3.fromRGB(150, 170, 140),
+		Floor = Color3.fromRGB(86, 122, 82),
+		FloorMaterial = Enum.Material.Grass,
+		Wall = Color3.fromRGB(112, 116, 102),
+		WallMaterial = Enum.Material.Rock,
+		OreMaterial = Enum.Material.Slate,
+	},
+	{
+		Accent = Color3.fromRGB(175, 135, 100),
+		Floor = Color3.fromRGB(82, 68, 60),
+		FloorMaterial = Enum.Material.Rock,
+		Wall = Color3.fromRGB(92, 78, 68),
+		WallMaterial = Enum.Material.Rock,
+		OreMaterial = Enum.Material.Rock,
+	},
+	{
+		Accent = Color3.fromRGB(235, 95, 45),
+		Floor = Color3.fromRGB(58, 48, 48),
+		FloorMaterial = Enum.Material.Basalt,
+		Wall = Color3.fromRGB(76, 52, 48),
+		WallMaterial = Enum.Material.Basalt,
+		OreMaterial = Enum.Material.Basalt,
+	},
+	{
+		Accent = Color3.fromRGB(95, 210, 235),
+		Floor = Color3.fromRGB(150, 210, 230),
+		FloorMaterial = Enum.Material.Ice,
+		Wall = Color3.fromRGB(120, 180, 200),
+		WallMaterial = Enum.Material.Ice,
+		OreMaterial = Enum.Material.Ice,
+	},
+	{
+		Accent = Color3.fromRGB(145, 90, 210),
+		Floor = Color3.fromRGB(48, 38, 62),
+		FloorMaterial = Enum.Material.Slate,
+		Wall = Color3.fromRGB(70, 55, 90),
+		WallMaterial = Enum.Material.Slate,
+		OreMaterial = Enum.Material.Slate,
+	},
+	{
+		Accent = Color3.fromRGB(125, 175, 255),
+		Floor = Color3.fromRGB(55, 65, 105),
+		FloorMaterial = Enum.Material.Foil,
+		Wall = Color3.fromRGB(75, 90, 140),
+		WallMaterial = Enum.Material.Metal,
+		OreMaterial = Enum.Material.Granite,
+	},
 }
 
-local ZONE_FLOOR_MATERIALS = {
-	Enum.Material.Grass,
-	Enum.Material.Rock,
-	Enum.Material.Basalt,
-	Enum.Material.Ice,
-	Enum.Material.Slate,
-	Enum.Material.Foil,
-}
-
-local ZONE_ORE_MATERIALS = {
-	Enum.Material.Slate,
-	Enum.Material.Rock,
-	Enum.Material.Basalt,
-	Enum.Material.Ice,
-	Enum.Material.Slate,
-	Enum.Material.Granite,
-}
-
-local function zoneAngle(zoneIndex: number): number
-	return math.rad(-90 + (zoneIndex - 1) * 60)
+local function zoneCenterZ(zoneIndex: number): number
+	return -(zoneIndex - 1) * CELL_DEPTH
 end
 
-local function zoneCenter(zoneIndex: number): Vector3
-	local angle = zoneAngle(zoneIndex)
-	return Vector3.new(math.cos(angle) * ZONE_RADIUS, 0, math.sin(angle) * ZONE_RADIUS)
-end
-
---- CFrame de la zona: el eje -Z mira hacia la plaza (para colocar entrada y cartel).
-local function zoneFrame(zoneIndex: number): CFrame
-	local center = zoneCenter(zoneIndex)
-	local outward = Vector3.new(math.cos(zoneAngle(zoneIndex)), 0, math.sin(zoneAngle(zoneIndex)))
-	return CFrame.lookAt(center, center - outward)
-end
-
+--- Entrada de una zona: justo después de la compuerta que la conecta con la anterior.
 local function zoneArrival(zoneIndex: number): Vector3
-	return (zoneFrame(zoneIndex) * CFrame.new(0, 3, -46)).Position
+	return Vector3.new(0, 3, zoneCenterZ(zoneIndex) + CELL_DEPTH / 2 - 14)
 end
+
+local SPAWN_POSITION = Vector3.new(0, 3, zoneCenterZ(1) + 45)
+local LAST_WALL_Z = zoneCenterZ(ZONE_COUNT) - CELL_DEPTH / 2
 
 local function createPart(
 	parent: Instance,
@@ -137,10 +154,10 @@ end
 local function createLabel(parent: Instance, text: string, offsetY: number): BillboardGui
 	local billboard = Instance.new("BillboardGui")
 	billboard.Name = "Label"
-	billboard.Size = UDim2.fromOffset(250, 56)
+	billboard.Size = UDim2.fromOffset(260, 56)
 	billboard.StudsOffsetWorldSpace = Vector3.new(0, offsetY, 0)
 	billboard.AlwaysOnTop = true
-	billboard.MaxDistance = 140
+	billboard.MaxDistance = 160
 	billboard.Parent = parent
 
 	local label = Instance.new("TextLabel")
@@ -160,13 +177,14 @@ local function createPrompt(
 	parent: Instance,
 	actionText: string,
 	objectText: string,
-	holdDuration: number
+	holdDuration: number,
+	maxDistance: number?
 ): ProximityPrompt
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = actionText
 	prompt.ObjectText = objectText
 	prompt.HoldDuration = holdDuration
-	prompt.MaxActivationDistance = 9
+	prompt.MaxActivationDistance = maxDistance or 9
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = parent
 	return prompt
@@ -296,68 +314,58 @@ local function createLamp(parent: Instance, position: Vector3)
 	addLight(lamp, Color3.fromRGB(255, 205, 120), 1.4, 20)
 end
 
-local function createMonument(parent: Instance)
-	local base = createPartAt(
+local function createLavaPool(parent: Instance, position: Vector3, radius: number)
+	local pool = createPart(
 		parent,
-		"MonumentBase",
-		Vector3.new(18, 1, 18),
-		Vector3.new(0, PLAZA_TOP + 0.5, 0),
-		Color3.fromRGB(82, 86, 98),
-		Enum.Material.Slate
+		"LavaPool",
+		Vector3.new(0.25, radius * 2, radius * 2),
+		CFrame.new(position) * CFrame.Angles(0, 0, math.rad(90)),
+		Color3.fromRGB(255, 95, 25),
+		Enum.Material.Neon,
+		Enum.PartType.Cylinder
 	)
-	local prompt = createPrompt(base, "Renacer", "Monumento", 0.8)
-	prompt.Triggered:Connect(function(player: Player)
-		if EconomyService.rebirth(player) then
-			FxService.burst(base.Position + Vector3.new(0, 3, 0), Color3.fromRGB(200, 130, 255), 30)
-		end
-	end)
-	createPartAt(
-		parent,
-		"MonumentPedestal",
-		Vector3.new(7, 5, 7),
-		Vector3.new(0, PLAZA_TOP + 3.5, 0),
-		Color3.fromRGB(120, 124, 136),
-		Enum.Material.Marble
-	)
+	pool.CanCollide = false
+	pool.Transparency = 0.05
+	addLight(pool, Color3.fromRGB(255, 110, 40), 1.8, radius * 2.6)
+	addSmoke(pool, Color3.fromRGB(80, 80, 85))
+end
 
-	local core = createPart(
+local function createOrb(parent: Instance, position: Vector3, size: number, color: Color3, withLight: boolean)
+	local orb = createPart(
 		parent,
-		"MonumentCore",
-		Vector3.new(6, 6, 6),
-		CFrame.new(0, PLAZA_TOP + 9, 0),
-		Color3.fromRGB(255, 215, 90),
+		"Orb",
+		Vector3.new(size, size, size),
+		CFrame.new(position),
+		color,
 		Enum.Material.Neon,
 		Enum.PartType.Ball
 	)
-	core.CanCollide = false
-	addLight(core, Color3.fromRGB(255, 210, 100), 2.5, 32)
-	addSparkles(core, Color3.fromRGB(255, 220, 130), 10)
-	createLabel(core, Config.Game.Name, 0)
-
-	for index = 1, 4 do
-		local angle = math.rad(index * 90)
-		local orb = createPart(
-			parent,
-			"MonumentOrb",
-			Vector3.new(1.6, 1.6, 1.6),
-			CFrame.new(math.cos(angle) * 7, PLAZA_TOP + 9, math.sin(angle) * 7),
-			Color3.fromRGB(255, 230, 160),
-			Enum.Material.Neon,
-			Enum.PartType.Ball
-		)
-		orb.CanCollide = false
+	orb.CanCollide = false
+	orb.Transparency = 0.05
+	addSparkles(orb, color, 2)
+	if withLight then
+		addLight(orb, color, 1.2, 16)
 	end
 end
+
+type KioskDef = {
+	Label: string,
+	Color: Color3,
+	ActionText: string,
+	OnTriggered: (Player) -> (),
+}
 
 local function createKiosk(
 	parent: Instance,
 	position: Vector3,
+	target: Vector3,
 	color: Color3,
 	label: string,
 	actionText: string,
 	onTriggered: (Player) -> ()
 ): Part
-	local base = CFrame.lookAt(Vector3.new(position.X, PLAZA_TOP, position.Z), Vector3.new(0, PLAZA_TOP, 0))
+	local base =
+		CFrame.lookAt(Vector3.new(position.X, FLOOR_TOP, position.Z), Vector3.new(target.X, FLOOR_TOP, target.Z))
 	local pad = createPart(
 		parent,
 		`Kiosk_{label}`,
@@ -398,7 +406,7 @@ local function createKiosk(
 		color,
 		Enum.Material.SmoothPlastic
 	)
-	addLight(roof, color, 0.8, 14)
+	addLight(roof, color, 0.7, 12)
 
 	local sign = createPart(
 		parent,
@@ -436,96 +444,43 @@ local function createKiosk(
 	return pad
 end
 
-local function createPortal(
+local function createServicePad(
 	parent: Instance,
-	zoneIndex: number,
+	position: Vector3,
 	color: Color3,
 	label: string,
+	actionText: string,
+	holdDuration: number,
 	onTriggered: (Player) -> ()
 )
-	local angle = zoneAngle(zoneIndex)
-	local position = Vector3.new(math.cos(angle) * PORTAL_RADIUS, PLAZA_TOP, math.sin(angle) * PORTAL_RADIUS)
-	local base = CFrame.lookAt(position, Vector3.new(0, PLAZA_TOP, 0))
-	local pad = createPart(
+	local pad = createPartAt(
 		parent,
-		`Portal{zoneIndex}Pad`,
-		Vector3.new(8, 0.35, 8),
-		base * CFrame.new(0, 0.175, 0),
+		`Pad_{label}`,
+		Vector3.new(9, 0.35, 9),
+		Vector3.new(position.X, FLOOR_TOP + 0.175, position.Z),
 		color,
 		Enum.Material.SmoothPlastic
 	)
-	local prompt = createPrompt(pad, "Entrar", label, 0)
+	createLabel(pad, label, 3.2)
+	local prompt = createPrompt(pad, actionText, label, holdDuration, 10)
 	prompt.Triggered:Connect(onTriggered)
-
-	local dark = color:Lerp(Color3.new(0, 0, 0), 0.62)
-	for index = -1, 1, 2 do
-		createPart(
-			parent,
-			"PortalPillar",
-			Vector3.new(1.2, 9, 1.2),
-			base * CFrame.new(index * 4.2, 4.5, 0),
-			dark,
-			Enum.Material.Slate
-		)
-	end
-	createPart(
-		parent,
-		"PortalBeam",
-		Vector3.new(9.6, 1.2, 1.2),
-		base * CFrame.new(0, 9.6, 0),
-		color,
-		Enum.Material.Slate
-	)
-
-	local plane = createPart(
-		parent,
-		"PortalPlane",
-		Vector3.new(7.2, 8, 0.25),
-		base * CFrame.new(0, 4.6, 0),
-		color,
-		Enum.Material.Neon
-	)
-	plane.Transparency = 0.55
-	plane.CanCollide = false
-	addLight(plane, color, 1.5, 16)
-	addSparkles(plane, color, 8)
-
-	local sign = createPart(
-		parent,
-		"PortalSign",
-		Vector3.new(9, 1.8, 0.25),
-		base * CFrame.new(0, 10.9, 0),
-		Color3.fromRGB(22, 24, 32),
-		Enum.Material.SmoothPlastic
-	)
-	sign.CanCollide = false
-	createLabel(sign, label, 0)
-
-	local strip = createPart(
-		parent,
-		"PortalStrip",
-		Vector3.new(7.4, 0.08, 0.3),
-		base * CFrame.new(0, 0.37, -3.85),
-		color,
-		Enum.Material.Neon
-	)
-	strip.CanCollide = false
 end
 
-local function createOre(parent: Instance, zoneIndex: number, oreIndex: number, cframe: CFrame)
+local function createOre(parent: Instance, zoneIndex: number, oreIndex: number, position: Vector3)
 	local zone = Config.Zones[zoneIndex]
 	if not zone then
 		return
 	end
 
-	local color = ZONE_COLORS[zoneIndex] or ZONE_COLORS[1]
-	local material = ZONE_ORE_MATERIALS[zoneIndex] or Enum.Material.Slate
+	local theme = THEMES[zoneIndex] or THEMES[1]
+	local color = theme.Accent
 
 	local model = Instance.new("Model")
 	model.Name = `Ore{zoneIndex}_{oreIndex}`
 	model.Parent = parent
 
-	local core = createPart(model, "Core", Vector3.new(3, 3, 3), cframe, color, material)
+	local corePosition = Vector3.new(position.X, 2.2, position.Z)
+	local core = createPart(model, "Core", Vector3.new(3, 3, 3), CFrame.new(corePosition), color, theme.OreMaterial)
 	core.CanCollide = false
 	model.PrimaryPart = core
 
@@ -535,7 +490,7 @@ local function createOre(parent: Instance, zoneIndex: number, oreIndex: number, 
 			model,
 			`Shard{index}`,
 			Vector3.new(1, 2.6, 1),
-			cframe * CFrame.new(offset) * CFrame.Angles(math.rad(20 * index), math.rad(35 * index), math.rad(15)),
+			CFrame.new(corePosition + offset) * CFrame.Angles(math.rad(20 * index), math.rad(35 * index), math.rad(15)),
 			color,
 			Enum.Material.Neon
 		)
@@ -581,151 +536,211 @@ local function createOre(parent: Instance, zoneIndex: number, oreIndex: number, 
 	end)
 end
 
-local function createLavaPool(parent: Instance, position: Vector3, radius: number)
-	local pool = createPart(
+local function createGate(parent: Instance, zoneIndex: number)
+	local nextZone = Config.Zones[zoneIndex]
+	if not nextZone then
+		return
+	end
+
+	local previousTheme = THEMES[zoneIndex - 1] or THEMES[1]
+	local nextTheme = THEMES[zoneIndex] or THEMES[1]
+	local boundary = zoneCenterZ(zoneIndex) + CELL_DEPTH / 2
+	local sideWidth = (WALL_WIDTH - GATE_WIDTH) / 2
+	local gateTop = FLOOR_TOP + GATE_HEIGHT
+
+	for side = -1, 1, 2 do
+		createPartAt(
+			parent,
+			`GateWall{zoneIndex}`,
+			Vector3.new(sideWidth, WALL_HEIGHT, WALL_THICKNESS),
+			Vector3.new(side * (GATE_WIDTH / 2 + sideWidth / 2), WALL_HEIGHT / 2, boundary),
+			previousTheme.Wall,
+			previousTheme.WallMaterial
+		)
+	end
+
+	createPartAt(
 		parent,
-		"LavaPool",
-		Vector3.new(0.25, radius * 2, radius * 2),
-		CFrame.new(position) * CFrame.Angles(0, 0, math.rad(90)),
-		Color3.fromRGB(255, 95, 25),
-		Enum.Material.Neon,
-		Enum.PartType.Cylinder
+		`GateLintel{zoneIndex}`,
+		Vector3.new(GATE_WIDTH, WALL_HEIGHT - gateTop, WALL_THICKNESS),
+		Vector3.new(0, (gateTop + WALL_HEIGHT) / 2, boundary),
+		previousTheme.Wall,
+		previousTheme.WallMaterial
 	)
-	pool.CanCollide = false
-	pool.Transparency = 0.05
-	addLight(pool, Color3.fromRGB(255, 110, 40), 1.8, radius * 2.6)
-	addSmoke(pool, Color3.fromRGB(80, 80, 85))
+
+	createPartAt(
+		parent,
+		"GatePath",
+		Vector3.new(12, 0.12, WALL_THICKNESS + 8),
+		Vector3.new(0, 0.66, boundary),
+		Color3.fromRGB(126, 120, 110),
+		Enum.Material.Cobblestone
+	)
+
+	local barrier = createPart(
+		parent,
+		`GateBarrier{zoneIndex}`,
+		Vector3.new(GATE_WIDTH, GATE_HEIGHT, 0.5),
+		CFrame.new(0, FLOOR_TOP + GATE_HEIGHT / 2, boundary + WALL_THICKNESS / 2 - 0.25),
+		nextTheme.Accent,
+		Enum.Material.Neon
+	)
+	barrier.Transparency = 0
+	addLight(barrier, nextTheme.Accent, 1.6, 22)
+	addSparkles(barrier, nextTheme.Accent, 6)
+
+	local frameZ = boundary + WALL_THICKNESS / 2 + 0.35
+	for side = -1, 1, 2 do
+		createPartAt(
+			parent,
+			"GateFrame",
+			Vector3.new(1.2, GATE_HEIGHT, 0.6),
+			Vector3.new(side * (GATE_WIDTH / 2 + 0.6), FLOOR_TOP + GATE_HEIGHT / 2, frameZ),
+			nextTheme.Accent,
+			Enum.Material.Neon
+		)
+	end
+	createPartAt(
+		parent,
+		"GateFrame",
+		Vector3.new(GATE_WIDTH + 2.4, 1.2, 0.6),
+		Vector3.new(0, gateTop + 0.6, frameZ),
+		nextTheme.Accent,
+		Enum.Material.Neon
+	)
+
+	local costText = if nextZone.UnlockCost <= 0 then "Gratis" else `Desbloquear: ${nextZone.UnlockCost}`
+	local sign = createPartAt(
+		parent,
+		`GateSign{zoneIndex}`,
+		Vector3.new(18, 2.6, 0.4),
+		Vector3.new(0, 22, frameZ + 0.3),
+		Color3.fromRGB(22, 24, 32),
+		Enum.Material.SmoothPlastic
+	)
+	sign.CanCollide = false
+	createLabel(sign, `{nextZone.Name} · {costText}`, 0)
+
+	local pad = createPartAt(
+		parent,
+		`GatePad{zoneIndex}`,
+		Vector3.new(10, 0.35, 10),
+		Vector3.new(0, FLOOR_TOP + 0.175, boundary + 22),
+		nextTheme.Accent,
+		Enum.Material.SmoothPlastic
+	)
+	createLabel(pad, "AVANZAR", 3.2)
+	local prompt = createPrompt(pad, "Avanzar", `{nextZone.Name} · {costText}`, 0.4, 10)
+	prompt.Triggered:Connect(function(player: Player)
+		if EconomyService.enterZone(player, zoneIndex) then
+			local arrival = zoneArrival(zoneIndex)
+			teleportPlayer(player, arrival)
+			FxService.burst(arrival, nextTheme.Accent, 24)
+			FxService.playSound(arrival, Config.Fx.Sounds.Upgrade, 0.4)
+		end
+	end)
+
+	for index = 1, 3 do
+		local x = -52 + (index - 1) * 52
+		createRock(
+			parent,
+			Vector3.new(x, WALL_HEIGHT + 1, boundary),
+			Vector3.new(14, 9, 14),
+			previousTheme.Wall,
+			previousTheme.WallMaterial
+		)
+	end
 end
 
-local function createOrb(parent: Instance, position: Vector3, size: number, color: Color3, withLight: boolean)
-	local orb = createPart(
+local function createSolidWall(parent: Instance, z: number, namePrefix: string, color: Color3, material: Enum.Material)
+	createPartAt(
 		parent,
-		"Orb",
-		Vector3.new(size, size, size),
-		CFrame.new(position),
+		`{namePrefix}Wall`,
+		Vector3.new(WALL_WIDTH, WALL_HEIGHT, WALL_THICKNESS),
+		Vector3.new(0, WALL_HEIGHT / 2, z),
 		color,
-		Enum.Material.Neon,
-		Enum.PartType.Ball
+		material
 	)
-	orb.CanCollide = false
-	orb.Transparency = 0.05
-	addSparkles(orb, color, 2)
-	if withLight then
-		addLight(orb, color, 1.2, 16)
+	for index = 1, 3 do
+		local x = -56 + (index - 1) * 56
+		createRock(parent, Vector3.new(x, WALL_HEIGHT + 1, z), Vector3.new(16, 11, 14), color, material)
 	end
 end
 
-local function createZoneTrim(parent: Instance, frame: CFrame, color: Color3)
-	for _, offset in { Vector3.new(0, 0.62, -56), Vector3.new(0, 0.62, 56) } do
-		local strip = createPart(
+local function createSideWalls(parent: Instance, zoneIndex: number, centerZ: number)
+	local theme = THEMES[zoneIndex] or THEMES[1]
+
+	for side = -1, 1, 2 do
+		createPartAt(
 			parent,
-			"ZoneTrim",
-			Vector3.new(112, 0.08, 0.5),
-			frame * CFrame.new(offset),
-			color,
-			Enum.Material.Neon
+			`SideWall{zoneIndex}`,
+			Vector3.new(SIDE_WALL_THICKNESS, SIDE_WALL_HEIGHT, CELL_DEPTH),
+			Vector3.new(side * ZONE_WIDTH / 2, SIDE_WALL_HEIGHT / 2, centerZ),
+			theme.Wall,
+			theme.WallMaterial
 		)
-		strip.CanCollide = false
-	end
-	for _, offset in { Vector3.new(-56, 0.62, 0), Vector3.new(56, 0.62, 0) } do
-		local strip = createPart(
-			parent,
-			"ZoneTrim",
-			Vector3.new(0.5, 0.08, 112),
-			frame * CFrame.new(offset),
-			color,
-			Enum.Material.Neon
-		)
-		strip.CanCollide = false
+
+		for index = 1, 3 do
+			local zOffset = -46 + (index - 1) * 46
+			createRock(
+				parent,
+				Vector3.new(side * (ZONE_WIDTH / 2 + 2), SIDE_WALL_HEIGHT, centerZ + zOffset),
+				Vector3.new(12, 10, 12),
+				theme.Wall,
+				theme.WallMaterial
+			)
+		end
 	end
 end
 
-local function decorateZone(parent: Instance, zoneIndex: number, frame: CFrame)
-	local function at(offset: Vector3): Vector3
-		return (frame * CFrame.new(offset)).Position
+local function decorateZone(parent: Instance, zoneIndex: number, centerZ: number)
+	local theme = THEMES[zoneIndex] or THEMES[1]
+	local function at(x: number, y: number, z: number): Vector3
+		return Vector3.new(x, y, centerZ + z)
 	end
 
 	if zoneIndex == 1 then
-		createTree(parent, at(Vector3.new(-40, 0, -34)), 1.1, Color3.fromRGB(68, 140, 70))
-		createTree(parent, at(Vector3.new(40, 0, -34)), 0.9, Color3.fromRGB(78, 150, 78))
-		createTree(parent, at(Vector3.new(-40, 0, 36)), 1.0, Color3.fromRGB(72, 145, 74))
-		createTree(parent, at(Vector3.new(40, 0, 36)), 1.2, Color3.fromRGB(64, 132, 68))
-		createRock(
-			parent,
-			at(Vector3.new(0, 1.6, 42)),
-			Vector3.new(9, 3, 6),
-			Color3.fromRGB(108, 104, 92),
-			Enum.Material.Rock
-		)
-		createRock(
-			parent,
-			at(Vector3.new(-24, 1.1, -46)),
-			Vector3.new(6, 2, 5),
-			Color3.fromRGB(118, 112, 98),
-			Enum.Material.Rock
-		)
+		createTree(parent, at(-58, 0, 22), 1.1, Color3.fromRGB(68, 140, 70))
+		createTree(parent, at(-58, 0, -32), 0.9, Color3.fromRGB(78, 150, 78))
+		createTree(parent, at(56, 0, -58), 1.0, Color3.fromRGB(72, 145, 74))
+		createRock(parent, at(-54, 1.2, 56), Vector3.new(8, 2.6, 6), Color3.fromRGB(108, 104, 92), Enum.Material.Rock)
+		createRock(parent, at(50, 1.2, -58), Vector3.new(7, 2.4, 5), Color3.fromRGB(118, 112, 98), Enum.Material.Rock)
 	elseif zoneIndex == 2 then
 		local rockColor = Color3.fromRGB(88, 76, 68)
-		createRock(parent, at(Vector3.new(-40, 7, 34)), Vector3.new(5, 14, 5), rockColor, Enum.Material.Rock)
-		createRock(parent, at(Vector3.new(40, 6, 34)), Vector3.new(4, 12, 4), rockColor, Enum.Material.Rock)
-		createRock(parent, at(Vector3.new(-40, 4, -36)), Vector3.new(6, 8, 6), rockColor, Enum.Material.Rock)
-		createRock(parent, at(Vector3.new(40, 3, -36)), Vector3.new(7, 6, 5), rockColor, Enum.Material.Rock)
-		createRock(parent, at(Vector3.new(0, 1.5, 44)), Vector3.new(12, 3, 7), rockColor, Enum.Material.Rock)
-		createRock(parent, at(Vector3.new(-20, 1, 42)), Vector3.new(5, 2, 4), rockColor, Enum.Material.Rock)
+		createRock(parent, at(-58, 7, 32), Vector3.new(5, 14, 5), rockColor, Enum.Material.Rock)
+		createRock(parent, at(58, 6, -34), Vector3.new(4, 12, 4), rockColor, Enum.Material.Rock)
+		createRock(parent, at(-56, 4, -36), Vector3.new(6, 8, 6), rockColor, Enum.Material.Rock)
+		createRock(parent, at(56, 3, 36), Vector3.new(7, 6, 5), rockColor, Enum.Material.Rock)
+		createRock(parent, at(-52, 1.2, 54), Vector3.new(9, 2.4, 6), rockColor, Enum.Material.Rock)
 	elseif zoneIndex == 3 then
-		createLavaPool(parent, at(Vector3.new(-38, 0.75, 32)), 9)
-		createLavaPool(parent, at(Vector3.new(38, 0.75, -34)), 7)
-		createRock(
-			parent,
-			at(Vector3.new(-38, 3, -34)),
-			Vector3.new(6, 6, 6),
-			Color3.fromRGB(45, 40, 40),
-			Enum.Material.Basalt
-		)
-		createRock(
-			parent,
-			at(Vector3.new(38, 4, 34)),
-			Vector3.new(5, 8, 5),
-			Color3.fromRGB(45, 40, 40),
-			Enum.Material.Basalt
-		)
-		createRock(
-			parent,
-			at(Vector3.new(0, 1.4, 44)),
-			Vector3.new(11, 2.8, 6),
-			Color3.fromRGB(54, 46, 44),
-			Enum.Material.Basalt
-		)
+		createLavaPool(parent, at(-58, 0.72, 28), 7)
+		createLavaPool(parent, at(58, 0.72, -28), 6)
+		createRock(parent, at(-58, 3, -38), Vector3.new(6, 6, 6), Color3.fromRGB(45, 40, 40), Enum.Material.Basalt)
+		createRock(parent, at(58, 4, 38), Vector3.new(5, 8, 5), Color3.fromRGB(45, 40, 40), Enum.Material.Basalt)
+		createRock(parent, at(-46, 1.4, 54), Vector3.new(9, 2.8, 6), Color3.fromRGB(54, 46, 44), Enum.Material.Basalt)
 	elseif zoneIndex == 4 then
-		createCrystal(parent, at(Vector3.new(-38, 0, -34)), 14, Color3.fromRGB(130, 230, 255), 10, 6)
-		createCrystal(parent, at(Vector3.new(-34, 0, -26)), 9, Color3.fromRGB(180, 245, 255), 35, -8)
-		createCrystal(parent, at(Vector3.new(38, 0, -34)), 17, Color3.fromRGB(110, 215, 255), 70, 5)
-		createCrystal(parent, at(Vector3.new(38, 0, 34)), 12, Color3.fromRGB(160, 240, 255), 120, -6)
-		createCrystal(parent, at(Vector3.new(-38, 0, 34)), 10, Color3.fromRGB(120, 220, 255), 150, 8)
-		createRock(
-			parent,
-			at(Vector3.new(0, 1, 44)),
-			Vector3.new(10, 2, 6),
-			Color3.fromRGB(140, 205, 225),
-			Enum.Material.Ice
-		)
+		createCrystal(parent, at(-58, 0, 32), 14, Color3.fromRGB(130, 230, 255), 10, 6)
+		createCrystal(parent, at(-56, 0, -30), 9, Color3.fromRGB(180, 245, 255), 45, -8)
+		createCrystal(parent, at(58, 0, 30), 16, Color3.fromRGB(110, 215, 255), 80, 5)
+		createCrystal(parent, at(56, 0, -34), 10, Color3.fromRGB(160, 240, 255), 130, -6)
+		createRock(parent, at(-42, 1, 54), Vector3.new(8, 2, 5), Color3.fromRGB(140, 205, 225), Enum.Material.Ice)
 	elseif zoneIndex == 5 then
-		createCrystal(parent, at(Vector3.new(-38, 0, -34)), 13, Color3.fromRGB(190, 120, 255), 15, 8)
-		createCrystal(parent, at(Vector3.new(38, 0, 34)), 15, Color3.fromRGB(160, 100, 255), 85, -7)
-		createCrystal(parent, at(Vector3.new(-38, 0, 34)), 9, Color3.fromRGB(210, 140, 255), 140, 5)
+		createCrystal(parent, at(-58, 0, 30), 13, Color3.fromRGB(190, 120, 255), 15, 8)
+		createCrystal(parent, at(58, 0, -30), 15, Color3.fromRGB(160, 100, 255), 85, -7)
+		createCrystal(parent, at(-56, 0, -32), 9, Color3.fromRGB(210, 140, 255), 140, 5)
 		for _, offset in
 			{
-				Vector3.new(-36, 9, 30),
-				Vector3.new(36, 12, -30),
-				Vector3.new(-36, 7, -30),
-				Vector3.new(36, 10, 30),
+				Vector3.new(-54, 9, 30),
+				Vector3.new(54, 12, -30),
+				Vector3.new(-54, 7, -30),
+				Vector3.new(54, 10, 30),
 			}
 		do
 			local rock = createPart(
 				parent,
 				"FloatingRock",
 				Vector3.new(8, 5, 8),
-				CFrame.new(at(offset)) * CFrame.Angles(math.rad(20), math.rad(45), math.rad(10)),
+				CFrame.new(at(offset.X, offset.Y, offset.Z)) * CFrame.Angles(math.rad(20), math.rad(45), math.rad(10)),
 				Color3.fromRGB(62, 48, 82),
 				Enum.Material.Slate
 			)
@@ -733,50 +748,44 @@ local function decorateZone(parent: Instance, zoneIndex: number, frame: CFrame)
 			addSparkles(rock, Color3.fromRGB(180, 120, 255), 1.5)
 		end
 	elseif zoneIndex == 6 then
-		createOrb(parent, at(Vector3.new(-36, 9, 30)), 5, Color3.fromRGB(120, 190, 255), true)
-		createOrb(parent, at(Vector3.new(36, 12, 30)), 4, Color3.fromRGB(190, 160, 255), false)
-		createOrb(parent, at(Vector3.new(-36, 7, -32)), 3.5, Color3.fromRGB(140, 220, 255), false)
-		createOrb(parent, at(Vector3.new(36, 9, -32)), 5.5, Color3.fromRGB(110, 170, 255), true)
-		createCrystal(parent, at(Vector3.new(0, 0, 44)), 12, Color3.fromRGB(150, 210, 255), 30, 4)
-		createCrystal(parent, at(Vector3.new(-40, 0, -34)), 10, Color3.fromRGB(180, 230, 255), 100, -5)
+		createOrb(parent, at(-56, 9, 30), 5, Color3.fromRGB(120, 190, 255), true)
+		createOrb(parent, at(56, 12, -28), 4, Color3.fromRGB(190, 160, 255), false)
+		createOrb(parent, at(-56, 7, -30), 3.5, Color3.fromRGB(140, 220, 255), false)
+		createOrb(parent, at(56, 9, 30), 5.5, Color3.fromRGB(110, 170, 255), true)
+		createCrystal(parent, at(-42, 0, -54), 10, Color3.fromRGB(150, 210, 255), 30, 4)
+		createCrystal(parent, at(42, 0, 54), 8, Color3.fromRGB(180, 230, 255), 100, -5)
+	end
+
+	createLamp(parent, at(-11, FLOOR_TOP, 22))
+	createLamp(parent, at(11, FLOOR_TOP, -22))
+
+	local wallX = ZONE_WIDTH / 2 + 2
+	for index = 1, 2 do
+		local zOffset = -42 + (index - 1) * 84
+		createRock(
+			parent,
+			at(-wallX, SIDE_WALL_HEIGHT, zOffset),
+			Vector3.new(12, 10, 12),
+			theme.Wall,
+			theme.WallMaterial
+		)
+		createRock(
+			parent,
+			at(wallX, SIDE_WALL_HEIGHT, zOffset),
+			Vector3.new(12, 10, 12),
+			theme.Wall,
+			theme.WallMaterial
+		)
 	end
 end
 
-local function buildZone(parent: Instance, zoneIndex: number)
+local function createZoneSign(parent: Instance, zoneIndex: number, centerZ: number)
 	local zone = Config.Zones[zoneIndex]
-	local frame = zoneFrame(zoneIndex)
-	local color = ZONE_COLORS[zoneIndex] or ZONE_COLORS[1]
-	local floorColor = ZONE_FLOOR_COLORS[zoneIndex] or ZONE_FLOOR_COLORS[1]
-	local floorMaterial = ZONE_FLOOR_MATERIALS[zoneIndex] or Enum.Material.Ground
-
-	createPart(
-		parent,
-		`Zone{zoneIndex}Base`,
-		Vector3.new(122, 0.5, 122),
-		frame * CFrame.new(0, 0.1, 0),
-		Color3.fromRGB(54, 56, 64),
-		Enum.Material.Ground
-	)
-	createPart(
-		parent,
-		`Zone{zoneIndex}Floor`,
-		Vector3.new(112, ZONE_TOP, 112),
-		frame * CFrame.new(0, ZONE_TOP / 2, 0),
-		floorColor,
-		floorMaterial
-	)
-	createZoneTrim(parent, frame, color)
-
-	local startX = -((ORE_COLUMNS - 1) * ORE_SPACING) / 2
-	for row = 1, ORE_ROWS do
-		for column = 1, ORE_COLUMNS do
-			local localX = startX + (column - 1) * ORE_SPACING
-			local localZ = 10 - (row - 1) * ORE_SPACING
-			createOre(parent, zoneIndex, (row - 1) * ORE_COLUMNS + column, frame * CFrame.new(localX, 2.2, localZ))
-		end
+	if not zone then
+		return
 	end
 
-	local signPosition = (frame * CFrame.new(0, 4, -30)).Position
+	local signPosition = Vector3.new(24, 4, centerZ + 38)
 	createPartAt(
 		parent,
 		`Zone{zoneIndex}SignPost`,
@@ -785,96 +794,71 @@ local function buildZone(parent: Instance, zoneIndex: number)
 		Color3.fromRGB(48, 50, 60),
 		Enum.Material.Metal
 	)
-	local sign = createPart(
+	local sign = createPartAt(
 		parent,
 		`Zone{zoneIndex}Sign`,
 		Vector3.new(12, 2.5, 0.4),
-		frame * CFrame.new(0, 4, -30),
+		signPosition,
 		Color3.fromRGB(24, 26, 34),
 		Enum.Material.SmoothPlastic
 	)
 	sign.CanCollide = false
-	createLabel(sign, `{zone.Name} · ${zone.OreValue}/mineral`, 0)
+	createLabel(sign, `ZONA {zoneIndex} · {zone.Name} · ${zone.OreValue}/mineral`, 0)
+end
 
-	local returnPosition = (frame * CFrame.new(0, 0, -40)).Position
-	local returnPad = createPartAt(
+local function createRebirthMonument(parent: Instance, centerZ: number)
+	local platform = createPartAt(
 		parent,
-		`Return{zoneIndex}`,
-		Vector3.new(8, 0.35, 8),
-		Vector3.new(returnPosition.X, PLAZA_TOP + 0.175, returnPosition.Z),
-		color,
-		Enum.Material.SmoothPlastic
+		"RebirthPlatform",
+		Vector3.new(12, 1, 12),
+		Vector3.new(-48, FLOOR_TOP + 0.5, centerZ + 42),
+		Color3.fromRGB(82, 60, 105),
+		Enum.Material.Slate
 	)
-	local prompt = createPrompt(returnPad, "Volver", "Plaza central", 0)
-	prompt.Triggered:Connect(function(player)
-		teleportPlayer(player, SPAWN_POSITION)
-		FxService.burst(SPAWN_POSITION, color, 18)
+	createPartAt(
+		parent,
+		"RebirthPedestal",
+		Vector3.new(5, 4, 5),
+		Vector3.new(-48, FLOOR_TOP + 3, centerZ + 42),
+		Color3.fromRGB(120, 100, 150),
+		Enum.Material.Marble
+	)
+	local core = createPart(
+		parent,
+		"RebirthCore",
+		Vector3.new(4, 4, 4),
+		CFrame.new(-48, FLOOR_TOP + 8, centerZ + 42),
+		Color3.fromRGB(200, 130, 255),
+		Enum.Material.Neon,
+		Enum.PartType.Ball
+	)
+	core.CanCollide = false
+	addLight(core, Color3.fromRGB(200, 130, 255), 2.2, 26)
+	addSparkles(core, Color3.fromRGB(220, 160, 255), 8)
+	createLabel(core, "RENACER", 0)
+
+	local prompt = createPrompt(platform, "Renacer", "Monumento", 0.8, 10)
+	prompt.Triggered:Connect(function(player: Player)
+		if EconomyService.rebirth(player) then
+			FxService.burst(core.Position, Color3.fromRGB(200, 130, 255), 30)
+			FxService.playSound(core.Position, Config.Fx.Sounds.Upgrade, 0.4)
+		end
 	end)
-
-	decorateZone(parent, zoneIndex, frame)
 end
 
-local function buildPaths(parent: Instance)
-	for zoneIndex = 1, #Config.Zones do
-		local angle = zoneAngle(zoneIndex)
-		local direction = Vector3.new(math.cos(angle), 0, math.sin(angle))
-		local near = direction * (PLAZA_RADIUS - 4)
-		local far = direction * (ZONE_RADIUS - 55)
-		local mid = (near + far) * 0.5
-		local length = (far - near).Magnitude
+local function buildBaseCamp(parent: Instance, centerZ: number)
+	local spawn = Instance.new("SpawnLocation")
+	spawn.Name = "Spawn"
+	spawn.Size = Vector3.new(10, 1, 10)
+	spawn.Position = Vector3.new(0, FLOOR_TOP + 0.5, centerZ + 45)
+	spawn.Anchored = true
+	spawn.Neutral = true
+	spawn.Color = Color3.fromRGB(230, 230, 230)
+	spawn.Material = Enum.Material.SmoothPlastic
+	spawn.TopSurface = Enum.SurfaceType.Smooth
+	spawn.Parent = parent
 
-		createPart(
-			parent,
-			`Path{zoneIndex}`,
-			Vector3.new(14, 0.2, length),
-			CFrame.lookAt(Vector3.new(mid.X, 0.1, mid.Z), Vector3.new(far.X, 0.1, far.Z)),
-			Color3.fromRGB(126, 120, 110),
-			Enum.Material.Cobblestone
-		)
-	end
-end
-
-type KioskDef = {
-	Label: string,
-	Color: Color3,
-	ActionText: string,
-	OnTriggered: (Player) -> (),
-}
-
-local function buildPlaza(parent: Instance)
-	local plaza = createPart(
-		parent,
-		"PlazaDisc",
-		Vector3.new(0.6, PLAZA_RADIUS * 2, PLAZA_RADIUS * 2),
-		CFrame.new(0, PLAZA_TOP - 0.3, 0) * CFrame.Angles(0, 0, math.rad(90)),
-		Color3.fromRGB(112, 114, 124),
-		Enum.Material.Slate,
-		Enum.PartType.Cylinder
-	)
-	plaza.CanCollide = true
-
-	createPart(
-		parent,
-		"PlazaTrim",
-		Vector3.new(0.9, PLAZA_RADIUS * 2 + 10, PLAZA_RADIUS * 2 + 10),
-		CFrame.new(0, 0.05, 0) * CFrame.Angles(0, 0, math.rad(90)),
-		Color3.fromRGB(74, 76, 86),
-		Enum.Material.Concrete,
-		Enum.PartType.Cylinder
-	)
-
-	createMonument(parent)
-
-	local kioskAngles: { number } = { 0, 40, 80, 120, 160, 200, 240, 280, 320 }
 	local kiosks: { KioskDef } = {
-		{
-			Label = "VENDER",
-			Color = Color3.fromRGB(46, 160, 86),
-			ActionText = "Vender",
-			OnTriggered = function(player)
-				EconomyService.sell(player)
-			end,
-		},
 		{
 			Label = "TIENDA",
 			Color = Color3.fromRGB(64, 128, 220),
@@ -942,88 +926,149 @@ local function buildPlaza(parent: Instance)
 	}
 
 	for index, def in kiosks do
-		local angle = math.rad(kioskAngles[index])
-		local position = Vector3.new(math.cos(angle) * KIOSK_RADIUS, PLAZA_TOP, math.sin(angle) * KIOSK_RADIUS)
-		createKiosk(parent, position, def.Color, def.Label, def.ActionText, def.OnTriggered)
-	end
-
-	for zoneIndex, zone in Config.Zones do
-		local color = ZONE_COLORS[zoneIndex] or ZONE_COLORS[1]
-		local costText = if zone.UnlockCost <= 0 then "Gratis" else `Desbloquear: ${zone.UnlockCost}`
-		createPortal(parent, zoneIndex, color, `{zone.Name} · {costText}`, function(player)
-			if EconomyService.enterZone(player, zoneIndex) then
-				local arrival = zoneArrival(zoneIndex)
-				teleportPlayer(player, arrival)
-				FxService.burst(arrival, color, 24)
-			end
-		end)
-	end
-
-	for _, angleDeg in { 45, 135, 225, 315 } do
-		local angle = math.rad(angleDeg)
-		createLamp(parent, Vector3.new(math.cos(angle) * 44, PLAZA_TOP, math.sin(angle) * 44))
-		createTree(
+		local z = centerZ + 34 - (index - 1) * 12
+		createKiosk(
 			parent,
-			Vector3.new(math.cos(angle) * 78, 0, math.sin(angle) * 78),
-			0.95,
-			Color3.fromRGB(60, 130, 64)
+			Vector3.new(60, FLOOR_TOP, z),
+			Vector3.new(0, FLOOR_TOP, z),
+			def.Color,
+			def.Label,
+			def.ActionText,
+			def.OnTriggered
 		)
 	end
 
-	local spawn = Instance.new("SpawnLocation")
-	spawn.Name = "Spawn"
-	spawn.Size = Vector3.new(10, 1, 10)
-	spawn.Position = Vector3.new(0, PLAZA_TOP + 0.5, 54)
-	spawn.Anchored = true
-	spawn.Neutral = true
-	spawn.Color = Color3.fromRGB(230, 230, 230)
-	spawn.Material = Enum.Material.SmoothPlastic
-	spawn.TopSurface = Enum.SurfaceType.Smooth
-	spawn.Parent = parent
+	createRebirthMonument(parent, centerZ)
+end
 
-	local welcome = createPartAt(
-		parent,
-		"WelcomeSign",
-		Vector3.new(13, 3, 0.4),
-		Vector3.new(0, 4, 60),
-		Color3.fromRGB(24, 26, 34),
-		Enum.Material.SmoothPlastic
-	)
-	welcome.CanCollide = false
+local function buildZone(parent: Instance, zoneIndex: number)
+	local zone = Config.Zones[zoneIndex]
+	if not zone then
+		return
+	end
+
+	local theme = THEMES[zoneIndex] or THEMES[1]
+	local centerZ = zoneCenterZ(zoneIndex)
+
 	createPartAt(
 		parent,
-		"WelcomeSignPost",
-		Vector3.new(0.6, 4, 0.6),
-		Vector3.new(0, 2, 60),
-		Color3.fromRGB(48, 50, 60),
-		Enum.Material.Metal
+		`Zone{zoneIndex}Base`,
+		Vector3.new(ZONE_WIDTH + 12, 0.5, ZONE_DEPTH + 8),
+		Vector3.new(0, 0.1, centerZ),
+		Color3.fromRGB(54, 56, 64),
+		Enum.Material.Ground
 	)
-	createLabel(welcome, `{Config.Game.Name} · v{Config.Game.Version}`, 0)
+	createPartAt(
+		parent,
+		`Zone{zoneIndex}Floor`,
+		Vector3.new(ZONE_WIDTH, FLOOR_TOP, ZONE_DEPTH),
+		Vector3.new(0, FLOOR_TOP / 2, centerZ),
+		theme.Floor,
+		theme.FloorMaterial
+	)
+	createPartAt(
+		parent,
+		`Zone{zoneIndex}Path`,
+		Vector3.new(12, 0.12, ZONE_DEPTH),
+		Vector3.new(0, 0.66, centerZ),
+		Color3.fromRGB(126, 120, 110),
+		Enum.Material.Cobblestone
+	)
+	for side = -1, 1, 2 do
+		local edge = createPartAt(
+			parent,
+			"PathEdge",
+			Vector3.new(0.4, 0.14, ZONE_DEPTH - 6),
+			Vector3.new(side * 6.6, 0.66, centerZ),
+			theme.Accent,
+			Enum.Material.Neon
+		)
+		edge.CanCollide = false
+	end
+
+	createSideWalls(parent, zoneIndex, centerZ)
+	createZoneSign(parent, zoneIndex, centerZ)
+
+	createServicePad(
+		parent,
+		Vector3.new(48, 0, centerZ + 42),
+		Color3.fromRGB(46, 160, 86),
+		"VENDER",
+		"Vender",
+		0,
+		function(player)
+			EconomyService.sell(player)
+		end
+	)
+
+	if zoneIndex == 1 then
+		buildBaseCamp(parent, centerZ)
+	else
+		createServicePad(
+			parent,
+			Vector3.new(-48, 0, centerZ + 42),
+			Color3.fromRGB(120, 95, 210),
+			"BASE",
+			"Volver",
+			0,
+			function(player)
+				teleportPlayer(player, SPAWN_POSITION)
+				FxService.burst(SPAWN_POSITION, Color3.fromRGB(150, 120, 255), 20)
+				FxService.playSound(SPAWN_POSITION, Config.Fx.Sounds.Upgrade, 0.35)
+			end
+		)
+	end
+
+	local oreIndex = 0
+	for side = -1, 1, 2 do
+		for row = 1, 2 do
+			for column = 1, 5 do
+				oreIndex += 1
+				local x = side * (12 + (column - 1) * 8)
+				local z = centerZ + 6 - (row - 1) * 9
+				createOre(parent, zoneIndex, oreIndex, Vector3.new(x, 0, z))
+			end
+		end
+	end
+
+	decorateZone(parent, zoneIndex, centerZ)
 end
 
 local function buildAmbient(parent: Instance)
-	for index = 1, 16 do
-		local angle = math.rad(index * 22.5)
-		local radius = 262
+	local rockColor = Color3.fromRGB(54, 60, 58)
+
+	for index = 1, 14 do
+		local side = if index % 2 == 0 then 1 else -1
+		local z = FIRST_WALL_Z - 30 - (index - 1) * 62
+		local x = side * (132 + (index % 3) * 22)
+		local height = 52 + (index % 4) * 14
 		createRock(
 			parent,
-			Vector3.new(math.cos(angle) * radius, 2, math.sin(angle) * radius),
-			Vector3.new(10, 8, 8),
-			Color3.fromRGB(84, 88, 76),
+			Vector3.new(x, height / 2 - 4, z),
+			Vector3.new(44, height, 44),
+			rockColor,
 			Enum.Material.Rock
 		)
 	end
+
+	createRock(
+		parent,
+		Vector3.new(0, 34, LAST_WALL_Z - 45),
+		Vector3.new(90, 78, 60),
+		Color3.fromRGB(48, 54, 62),
+		Enum.Material.Rock
+	)
 end
 
 local function setupLighting()
-	Lighting.Ambient = Color3.fromRGB(90, 92, 108)
-	Lighting.OutdoorAmbient = Color3.fromRGB(150, 158, 176)
+	Lighting.Ambient = Color3.fromRGB(96, 98, 112)
+	Lighting.OutdoorAmbient = Color3.fromRGB(155, 160, 175)
 	Lighting.Brightness = 2.2
-	Lighting.ClockTime = 15.2
+	Lighting.ClockTime = 14.4
 	Lighting.GeographicLatitude = 18
 	Lighting.FogColor = Color3.fromRGB(130, 145, 170)
-	Lighting.FogStart = 280
-	Lighting.FogEnd = 900
+	Lighting.FogStart = 180
+	Lighting.FogEnd = 650
 
 	for _, name in { "WorldAtmosphere", "WorldBloom", "WorldColor" } do
 		local existing = Lighting:FindFirstChild(name)
@@ -1034,25 +1079,25 @@ local function setupLighting()
 
 	local atmosphere = Instance.new("Atmosphere")
 	atmosphere.Name = "WorldAtmosphere"
-	atmosphere.Density = 0.32
+	atmosphere.Density = 0.3
 	atmosphere.Offset = 0.08
 	atmosphere.Color = Color3.fromRGB(190, 200, 220)
 	atmosphere.Decay = Color3.fromRGB(105, 112, 128)
-	atmosphere.Glare = 0.15
-	atmosphere.Haze = 1.2
+	atmosphere.Glare = 0.12
+	atmosphere.Haze = 0.9
 	atmosphere.Parent = Lighting
 
 	local bloom = Instance.new("BloomEffect")
 	bloom.Name = "WorldBloom"
-	bloom.Intensity = 0.45
-	bloom.Size = 20
-	bloom.Threshold = 1.3
+	bloom.Intensity = 0.4
+	bloom.Size = 18
+	bloom.Threshold = 1.4
 	bloom.Parent = Lighting
 
 	local color = Instance.new("ColorCorrectionEffect")
 	color.Name = "WorldColor"
-	color.Brightness = 0.02
-	color.Contrast = 0.06
+	color.Brightness = 0.015
+	color.Contrast = 0.05
 	color.Saturation = 0.08
 	color.TintColor = Color3.fromRGB(255, 245, 235)
 	color.Parent = Lighting
@@ -1070,20 +1115,52 @@ local function buildWorld(): Folder
 
 	setupLighting()
 
+	local groundStart = FIRST_WALL_Z + 60
+	local groundEnd = LAST_WALL_Z - 100
+	local groundDepth = groundStart - groundEnd
+	local groundCenter = (groundStart + groundEnd) / 2
 	createPartAt(
 		world,
 		"Ground",
-		Vector3.new(FLOOR_SIZE, 2, FLOOR_SIZE),
-		Vector3.new(0, -1, 0),
-		Color3.fromRGB(72, 110, 72),
-		Enum.Material.Grass
+		Vector3.new(420, 2, groundDepth),
+		Vector3.new(0, -1, groundCenter),
+		Color3.fromRGB(62, 78, 64),
+		Enum.Material.Ground
 	)
 
-	buildPlaza(world)
-	buildPaths(world)
-	for zoneIndex = 1, #Config.Zones do
+	local firstTheme = THEMES[1]
+	createSolidWall(world, FIRST_WALL_Z, "Entrance", firstTheme.Wall, firstTheme.WallMaterial)
+	local entranceSign = createPartAt(
+		world,
+		"EntranceSign",
+		Vector3.new(24, 4, 0.4),
+		Vector3.new(0, 22, FIRST_WALL_Z - WALL_THICKNESS / 2 - 0.3),
+		Color3.fromRGB(22, 24, 32),
+		Enum.Material.SmoothPlastic
+	)
+	entranceSign.CanCollide = false
+	createLabel(entranceSign, `{Config.Game.Name} · v{Config.Game.Version}`, 0)
+
+	for zoneIndex = 1, ZONE_COUNT do
 		buildZone(world, zoneIndex)
+		if zoneIndex < ZONE_COUNT then
+			createGate(world, zoneIndex + 1)
+		end
 	end
+
+	local lastTheme = THEMES[ZONE_COUNT] or THEMES[1]
+	createSolidWall(world, LAST_WALL_Z, "End", lastTheme.Wall, lastTheme.WallMaterial)
+	local endSign = createPartAt(
+		world,
+		"EndSign",
+		Vector3.new(24, 4, 0.4),
+		Vector3.new(0, 22, LAST_WALL_Z + WALL_THICKNESS / 2 + 0.3),
+		Color3.fromRGB(22, 24, 32),
+		Enum.Material.SmoothPlastic
+	)
+	endSign.CanCollide = false
+	createLabel(endSign, "FIN DEL MAPA · ZONA ESTELAR", 0)
+
 	buildAmbient(world)
 
 	return world
@@ -1091,8 +1168,8 @@ end
 
 function WorldService.start()
 	buildWorld()
-	local oreCount = ORE_ROWS * ORE_COLUMNS * #Config.Zones
-	log:info(`Mundo listo: plaza central, {#Config.Zones} zonas temáticas y {oreCount} minerales`)
+	local oreCount = 20 * ZONE_COUNT
+	log:info(`Mundo lineal listo: {ZONE_COUNT} zonas ocultas en fila y {oreCount} minerales`)
 end
 
 return WorldService
