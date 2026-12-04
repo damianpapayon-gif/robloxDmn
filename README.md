@@ -32,14 +32,14 @@ Plugin de Studio: `%LOCALAPPDATA%\Roblox\Plugins\Rojo.rbxm`.
 3. En VS Code, ejecuta la tarea **Rojo: Serve (sync con Studio)** (`Ctrl+Shift+B` o
    *Terminal → Run Task*).
 4. En Studio: pestaña **Plugins** → **Rojo** → **Connect** (`localhost:34872`).
-5. Pulsa **Play** en Studio. Verás en la consola `[Server][Info] Iniciando Robloxdamian v0.16.0`.
+5. Pulsa **Play** en Studio. Verás en la consola `[Server][Info] Iniciando Robloxdamian v0.17.0`.
 
 A partir de ahí, cada archivo que guardes en `src/` se aplica al instante en Studio.
 
-## Prototipo jugable (v0.16.0)
+## Prototipo jugable (v0.17.0)
 
 Loop: **picar mineral → vender → comprar picos y mejoras → equipar mascotas → abrir
-huevos y fusionar → desbloquear zonas → renacer**.
+huevos y fusionar → desbloquear las 6 zonas → renacer al final del mapa**.
 
 - 6 zonas con minerales de distinto valor: 5 $, 15 $, 40 $, 120 $, 400 $ y 1.200 $ por unidad.
 - Cada zona tiene 20 minerales con vida propia: **haz clic/tap sobre el bloque** para
@@ -48,13 +48,17 @@ huevos y fusionar → desbloquear zonas → renacer**.
   poderoso y caro que el anterior. Comprar un pico lo equipa al momento.
 - **Pad verde (VENDER)**: vende todo el mineral; cada zona paga su valor y se aplica
   el multiplicador de rebirth.
-- **Campamento de tiendas**: es una plataforma propia antes de la Cantera, con el spawn,
-  el monumento de rebirth, un pad de venta y todos los kioscos: tienda (azul, **B**),
-  picos (turquesa, **P**), mascotas (rosa, **M**), huevos (amarillo, **H**), logros
-  (dorado, **L**), diarias (celeste, **K**), semanal (violeta, **Y**), racha (naranja,
-  **R**) y evento (rojo, **T**).
-- **Monumento del campamento (RENACER)**: reinicia cash y mochila a cambio de +0.5x de
-  venta permanente. Las zonas desbloqueadas, las mascotas y los picos se conservan.
+- **Campamento de tiendas**: es una plataforma propia antes de la Cantera, con el spawn
+  y puestos temáticos esparcidos por todo el recinto, cada uno con su caminito de piedra
+  desde el camino central. La tienda general tiene toldo y cajas; la de picos, un expositor;
+  la de mascotas, caseta y pelota; **FUSIÓN** es una máquina de fusión para huevos; la
+  **tiendita verde** vende mineral; logros tiene vitrina de trofeos; diarias y semanales
+  usan tablones de misiones; racha, un tótem con llama; evento, un banderín; y atajos, un
+  portal. Todos llevan cartel 3D sobre el mostrador.
+- **Monumento de rebirth al final del mapa**: está en la zona 6 (Estelar), al fondo del
+  camino. Exige tener **todas las zonas desbloqueadas** y el cash de rebirth. Reinicia
+  cash y mochila a cambio de +0.5x de venta permanente; zonas, mascotas y picos se
+  conservan.
 - **Compuertas**: el campamento y cada zona tienen una compuerta al fondo que oculta la
   siguiente. Si está bloqueada, se compra con cash desde su pad; después se cruza
   **caminando**, sin teletransportes. La cortina de neón se atraviesa y el servidor
@@ -81,13 +85,17 @@ campamento no se ve la Cantera, desde la Cantera no se ve la Cueva, y así con t
 forma normal de avanzar es cruzar caminando la compuerta del fondo de cada celda; el menú
 de atajos sirve para volver rápido a zonas que ya desbloqueaste.
 
-- Empiezas en el **campamento de tiendas**, una plataforma de servicios con el spawn, el
-  monumento de rebirth, el pad de venta, el pad de atajos y la fila de kioscos. No
-  contiene minerales.
+- Empiezas en el **campamento de tiendas**, una plataforma de servicios con el spawn y
+  once puestos temáticos repartidos en zigzag por ambos lados, unidos al camino central
+  por caminitos de piedra. No contiene minerales ni el monumento de rebirth.
 - Al cruzar su compuerta **caminando** llegas a la **Cantera (zona 1)**, que ya es solo
   minería: 20 minerales y los pads de VENDER/BASE. Las zonas 2-6 siguen el mismo patrón.
-- Cada zona tiene **20 minerales** repartidos en dos racimos laterales, dejando libre el
-  camino central que lleva a la siguiente compuerta.
+  La **zona 6 (Estelar)** guarda el monumento de rebirth al final del camino.
+- Cada zona tiene **20 minerales** colocados al azar lejos de paredes, del camino central
+  y de los pads. Al romper uno, reaparece a los pocos segundos en otro punto cercano,
+  también libre y sin bloquear el paso.
+- Todas las celdas tienen **techo**, así que el cielo no se ve desde dentro; la luz de
+  neón del techo, las farolas y la iluminación ambiental mantienen el interior visible.
 - La compuerta tiene un **muro alto, un arco de neón y una cortina opaca**: la celda
   siguiente queda tapada hasta que la cruzas caminando. Si tu zona está bloqueada,
   muestra su coste y te devuelve al pad.
@@ -106,10 +114,10 @@ de atajos sirve para volver rápido a zonas que ya desbloqueaste.
 | Abismo | Rocas flotantes y cristales violetas | 400 $ | 120 |
 | Estelar | Orbes flotantes y luz azul | 1.200 $ | 300 |
 
-Cada zona tiene suelo propio, paredes de cañón, bordes de neón, carteles, farolas,
+Cada zona tiene suelo propio, paredes de cañón, techo, bordes de neón, carteles, farolas,
 decoración, partículas y luces. La iluminación global (atmósfera, bloom y corrección de
-color) también se configura desde código. Los minerales son racimos de cristal que
-reaparecen con un fundido.
+color) también se configura desde código. Los minerales son racimos de cristal que se
+recolocan en un punto válido cercano al reaparecer, con un fundido.
 
 ### Tienda de mejoras
 

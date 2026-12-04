@@ -915,6 +915,11 @@ function EconomyService.rebirth(player: Player): boolean
 		return false
 	end
 
+	if #data.unlockedZones < #Config.Zones then
+		pushState(player, "Para renacer debes desbloquear todas las zonas del mapa")
+		return false
+	end
+
 	local requirement = Economy.rebirthRequirement(data.rebirths, Config.Rebirth)
 	if data.cash < requirement then
 		pushState(player, `Necesitas ${requirement - data.cash} más para renacer`)

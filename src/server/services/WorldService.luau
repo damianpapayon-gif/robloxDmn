@@ -30,13 +30,23 @@ local CELL_DEPTH = 140
 local ZONE_WIDTH = 140
 local ZONE_DEPTH = 132
 local FLOOR_TOP = 0.6
-local SIDE_WALL_HEIGHT = 34
+local SIDE_WALL_HEIGHT = 40
 local SIDE_WALL_THICKNESS = 8
 local WALL_HEIGHT = 40
 local WALL_THICKNESS = 16
 local WALL_WIDTH = 168
 local GATE_WIDTH = 14
 local GATE_HEIGHT = 16
+
+-- Reparto aleatorio de minerales (sin tocar paredes, camino ni placas).
+local ORE_PATH_HALF_WIDTH = 11
+local ORE_X_LIMIT = ZONE_WIDTH / 2 - SIDE_WALL_THICKNESS / 2 - 6
+local ORE_Z_LIMIT = CELL_DEPTH / 2 - WALL_THICKNESS / 2 - 6
+local ORE_PAD_CLEARANCE = 15
+local ORE_MIN_SPACING = 9
+local ORE_RESPAWN_MIN = 12
+local ORE_RESPAWN_MAX = 32
+local ORE_PLACEMENT_TRIES = 60
 -- El campamento de tiendas es una celda más, detrás de la Cantera (zona 1).
 -- La Cantera sigue centrada en z=0 y el campamento queda en z=+CELL_DEPTH.
 local SHOP_CENTER_Z = CELL_DEPTH
@@ -195,6 +205,30 @@ local function createLabel(parent: Instance, text: string, offsetY: number): Bil
 	label.Parent = billboard
 
 	return billboard
+end
+
+--- Texto pintado sobre la cara de un cartel físico (sin flotar sobre el puesto).
+local function createSurfaceSign(parent: BasePart, text: string, face: Enum.NormalId?): SurfaceGui
+	local surface = Instance.new("SurfaceGui")
+	surface.Name = "SignText"
+	surface.Face = face or Enum.NormalId.Front
+	surface.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	surface.PixelsPerStud = 60
+	surface.LightInfluence = 0
+	surface.AlwaysOnTop = false
+	surface.Parent = parent
+
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(0.94, 0.82)
+	label.Position = UDim2.fromScale(0.03, 0.09)
+	label.BackgroundTransparency = 1
+	label.Text = text
+	label.TextColor3 = Color3.new(1, 1, 1)
+	label.TextScaled = true
+	label.Font = Enum.Font.GothamBold
+	label.Parent = surface
+
+	return surface
 end
 
 local function createPrompt(
@@ -376,96 +410,348 @@ type KioskDef = {
 	Label: string,
 	Color: Color3,
 	ActionText: string,
+	Kind: string,
+	X: number,
+	Z: number,
 	OnTriggered: (Player) -> (),
 }
 
-local function createKiosk(
-	parent: Instance,
-	position: Vector3,
-	target: Vector3,
-	color: Color3,
-	label: string,
-	actionText: string,
-	onTriggered: (Player) -> ()
-): Part
+local function createKiosk(parent: Instance, position: Vector3, target: Vector3, def: KioskDef): Part
+	local color = def.Color
+	local label = def.Label
 	local base =
 		CFrame.lookAt(Vector3.new(position.X, FLOOR_TOP, position.Z), Vector3.new(target.X, FLOOR_TOP, target.Z))
-	local pad = createPart(
-		parent,
-		`Kiosk_{label}`,
-		Vector3.new(8, 0.35, 8),
-		base * CFrame.new(0, 0.175, 0),
-		color,
-		Enum.Material.SmoothPlastic
-	)
-	local prompt = createPrompt(pad, actionText, label, 0)
-	prompt.Triggered:Connect(onTriggered)
 
-	local dark = color:Lerp(Color3.new(0, 0, 0), 0.55)
-	createPart(
-		parent,
-		"KioskCounter",
-		Vector3.new(8.5, 2.8, 1.2),
-		base * CFrame.new(0, 1.4, 3.5),
-		dark,
-		Enum.Material.WoodPlanks
-	)
-
-	for index = -1, 1, 2 do
-		createPart(
-			parent,
-			"KioskPost",
-			Vector3.new(0.7, 6, 0.7),
-			base * CFrame.new(index * 3.9, 3, 3.5),
-			dark,
-			Enum.Material.Metal
-		)
+	local function part(
+		name: string,
+		size: Vector3,
+		cframe: CFrame,
+		partColor: Color3,
+		material: Enum.Material?,
+		shape: Enum.PartType?
+	): Part
+		return createPart(parent, name, size, cframe, partColor, material, shape)
 	end
 
-	local roof = createPart(
-		parent,
-		"KioskRoof",
-		Vector3.new(9.5, 0.5, 5.2),
-		base * CFrame.new(0, 6.1, 3.5),
-		color,
-		Enum.Material.SmoothPlastic
-	)
+	local function at(x: number, y: number, z: number): CFrame
+		return base * CFrame.new(x, y, z)
+	end
+
+	local pad = part(`Kiosk_{label}`, Vector3.new(8, 0.35, 8), at(0, 0.175, 0), color, Enum.Material.SmoothPlastic)
+	local prompt = createPrompt(pad, def.ActionText, label, 0)
+	prompt.Triggered:Connect(def.OnTriggered)
+
+	local dark = color:Lerp(Color3.new(0, 0, 0), 0.55)
+	local metal = Color3.fromRGB(52, 56, 68)
+	local gold = Color3.fromRGB(245, 200, 70)
+
+	part("KioskCounter", Vector3.new(8.5, 2.8, 1.2), at(0, 1.4, 3.5), dark, Enum.Material.WoodPlanks)
+	for side = -1, 1, 2 do
+		part("KioskPost", Vector3.new(0.7, 6, 0.7), at(side * 3.9, 3, 3.5), dark, Enum.Material.Metal)
+	end
+
+	local roof = part("KioskRoof", Vector3.new(9.5, 0.5, 5.2), at(0, 6.1, 3.5), color, Enum.Material.SmoothPlastic)
 	addLight(roof, color, 0.7, 12)
 
-	local sign = createPart(
-		parent,
+	local sign = part(
 		"KioskSign",
-		Vector3.new(6.8, 1.4, 0.25),
-		base * CFrame.new(0, 4.8, 4.05),
+		Vector3.new(7.2, 1.6, 0.3),
+		at(0, 4.9, 4.15),
 		Color3.fromRGB(24, 26, 34),
 		Enum.Material.SmoothPlastic
 	)
 	sign.CanCollide = false
-	createLabel(sign, label, 0)
+	createSurfaceSign(sign, label)
 
-	local gem = createPart(
-		parent,
-		"KioskGem",
-		Vector3.new(1.5, 1.5, 1.5),
-		base * CFrame.new(0, 3.2, 3.5),
-		color,
-		Enum.Material.Neon,
-		Enum.PartType.Ball
-	)
-	gem.CanCollide = false
-	addSparkles(gem, color, 1.5)
-
-	local strip = createPart(
-		parent,
-		"KioskStrip",
-		Vector3.new(7.4, 0.08, 0.3),
-		base * CFrame.new(0, 0.37, -3.85),
-		color,
-		Enum.Material.Neon
-	)
+	local strip = part("KioskStrip", Vector3.new(7.4, 0.08, 0.3), at(0, 0.37, -3.85), color, Enum.Material.Neon)
 	strip.CanCollide = false
 
+	-- Cada puesto tiene un objeto temático para que se reconozca sin leer el cartel.
+	if def.Kind == "pickaxes" then
+		local rack = part("PickaxeRack", Vector3.new(6, 0.3, 0.4), at(0, 4.7, 4.7), dark, Enum.Material.Metal)
+		rack.CanCollide = false
+		for index = -1, 1 do
+			local x = index * 2
+			part(
+				"PickaxeHandle",
+				Vector3.new(0.22, 3, 0.22),
+				at(x, 3.4, 4.6),
+				Color3.fromRGB(120, 84, 50),
+				Enum.Material.Wood
+			)
+			local head = part("PickaxeHead", Vector3.new(1.6, 0.3, 0.3), at(x, 4.9, 4.6), color, Enum.Material.Metal)
+			head.CanCollide = false
+		end
+	elseif def.Kind == "pets" then
+		part("PetHouse", Vector3.new(3.6, 2.6, 3.2), at(2.6, 1.3, 5.4), color, Enum.Material.WoodPlanks)
+		part(
+			"PetDoor",
+			Vector3.new(1.3, 1.7, 0.12),
+			at(2.6, 0.95, 3.75),
+			Color3.fromRGB(30, 24, 24),
+			Enum.Material.SmoothPlastic
+		)
+		part("PetRoof", Vector3.new(4.4, 0.5, 4), at(2.6, 2.8, 5.4), dark, Enum.Material.WoodPlanks)
+		for side = -1, 1, 2 do
+			part("PetBowl", Vector3.new(0.9, 0.35, 0.9), at(side * 2.2, 0.35, 1.2), color, Enum.Material.SmoothPlastic)
+		end
+		local ball = part(
+			"PetBall",
+			Vector3.new(1, 1, 1),
+			at(-2.2, 0.8, 1.2),
+			Color3.fromRGB(255, 120, 200),
+			Enum.Material.Neon,
+			Enum.PartType.Ball
+		)
+		ball.CanCollide = false
+	elseif def.Kind == "fusion" then
+		part("FusionBase", Vector3.new(4.4, 3.4, 3.4), at(0, 1.7, 5.6), metal, Enum.Material.Metal)
+		part("FusionHopper", Vector3.new(2.4, 0.5, 2.4), at(0, 5.45, 5.6), dark, Enum.Material.Metal)
+		local chamber = part(
+			"FusionChamber",
+			Vector3.new(2.6, 2.6, 2.6),
+			at(0, 4.1, 5.6),
+			color,
+			Enum.Material.Neon,
+			Enum.PartType.Ball
+		)
+		chamber.CanCollide = false
+		addLight(chamber, color, 1.8, 22)
+		addSparkles(chamber, color, 4)
+		for side = -1, 1, 2 do
+			part("FusionPipe", Vector3.new(0.45, 3.6, 0.45), at(side * 2.6, 1.8, 5.6), metal, Enum.Material.Metal)
+		end
+		part("FusionTray", Vector3.new(3, 0.3, 1.4), at(0, 3.05, 3.4), metal, Enum.Material.Metal)
+	elseif def.Kind == "achievements" then
+		part(
+			"TrophyCabinet",
+			Vector3.new(4.6, 3.4, 0.5),
+			at(0, 1.7, 5.9),
+			Color3.fromRGB(54, 40, 22),
+			Enum.Material.Wood
+		)
+		part("TrophyShelf", Vector3.new(4.8, 0.25, 1.2), at(0, 3.7, 5.5), dark, Enum.Material.WoodPlanks)
+		for index = -1, 1 do
+			local x = index * 1.5
+			part("TrophyBase", Vector3.new(0.9, 0.3, 0.9), at(x, 3.95, 5.5), gold, Enum.Material.Metal)
+			part("TrophyStem", Vector3.new(0.25, 0.7, 0.25), at(x, 4.35, 5.5), gold, Enum.Material.Metal)
+			local cup =
+				part("TrophyCup", Vector3.new(1, 1, 1), at(x, 5.05, 5.5), gold, Enum.Material.Neon, Enum.PartType.Ball)
+			cup.CanCollide = false
+		end
+	elseif def.Kind == "daily" or def.Kind == "weekly" then
+		local weekly = def.Kind == "weekly"
+		local wide = if weekly then 6.6 else 5.2
+		local paperCount = if weekly then 6 else 4
+		part(
+			"QuestBoard",
+			Vector3.new(wide, 3.2, 0.45),
+			at(0, 3.6, 5.9),
+			Color3.fromRGB(74, 54, 34),
+			Enum.Material.Wood
+		)
+		for index = 1, paperCount do
+			local paperColor = if index % 2 == 0 then Color3.fromRGB(250, 250, 235) else color
+			local paper = part(
+				"QuestPaper",
+				Vector3.new(0.85, 1.15, 0.08),
+				at(-wide / 2 + index * (wide / (paperCount + 1)), 3.8, 5.62),
+				paperColor,
+				Enum.Material.SmoothPlastic
+			)
+			paper.CanCollide = false
+		end
+		if weekly then
+			part("WeeklyBanner", Vector3.new(7.4, 0.8, 0.3), at(0, 5.6, 5.9), color, Enum.Material.Neon)
+		end
+	elseif def.Kind == "streak" then
+		part("StreakTotem", Vector3.new(1, 4.4, 1), at(0, 2.2, 5.6), dark, Enum.Material.Metal)
+		local flame = part(
+			"StreakFlame",
+			Vector3.new(2.4, 3, 2.4),
+			at(0, 4.3, 5.6),
+			color,
+			Enum.Material.Neon,
+			Enum.PartType.Ball
+		)
+		flame.CanCollide = false
+		addLight(flame, color, 1.8, 22)
+		addSparkles(flame, color, 4)
+		part(
+			"StreakCalendar",
+			Vector3.new(3.4, 2, 0.25),
+			at(-2.8, 3.2, 4.3),
+			Color3.fromRGB(245, 240, 225),
+			Enum.Material.SmoothPlastic
+		)
+	elseif def.Kind == "event" then
+		local banner = part("EventBanner", Vector3.new(8.4, 2.6, 0.2), at(0, 5.4, 4.2), color, Enum.Material.Fabric)
+		banner.CanCollide = false
+		for index = -3, 3 do
+			local flag = part(
+				"EventFlag",
+				Vector3.new(0.55, 0.9, 0.12),
+				at(index, 5.4, 4.02),
+				if index % 2 == 0 then gold else Color3.fromRGB(250, 250, 245),
+				Enum.Material.Fabric
+			)
+			flag.CanCollide = false
+		end
+	elseif def.Kind == "shortcuts" then
+		part("ShortcutPillar", Vector3.new(0.8, 5.4, 0.8), at(-2.8, 2.7, 5.3), metal, Enum.Material.Metal)
+		part("ShortcutPillar", Vector3.new(0.8, 5.4, 0.8), at(2.8, 2.7, 5.3), metal, Enum.Material.Metal)
+		part("ShortcutArch", Vector3.new(6.4, 0.8, 0.8), at(0, 5.6, 5.3), color, Enum.Material.Neon)
+		local portal = part(
+			"ShortcutPortal",
+			Vector3.new(0.3, 4, 4),
+			at(0, 3.2, 5.3) * CFrame.Angles(0, math.rad(90), 0),
+			color,
+			Enum.Material.Neon,
+			Enum.PartType.Cylinder
+		)
+		portal.CanCollide = false
+		portal.Transparency = 0.25
+		addLight(portal, color, 1.8, 24)
+		addSparkles(portal, color, 5)
+	elseif def.Kind == "sell" then
+		part(
+			"SellAwning",
+			Vector3.new(9.2, 0.25, 3.4),
+			at(0, 5.3, 1.4) * CFrame.Angles(math.rad(-18), 0, 0),
+			color,
+			Enum.Material.Fabric
+		)
+		for index = -2, 2 do
+			part(
+				"SellStripe",
+				Vector3.new(0.9, 0.06, 3.4),
+				at(index * 1.8, 5.32, 1.4) * CFrame.Angles(math.rad(-18), 0, 0),
+				Color3.fromRGB(250, 250, 245),
+				Enum.Material.Fabric
+			)
+		end
+		part(
+			"SellRegister",
+			Vector3.new(1.2, 1, 0.9),
+			at(-2.4, 3.3, 3.2),
+			Color3.fromRGB(40, 44, 54),
+			Enum.Material.Metal
+		)
+		part("SellRegisterTop", Vector3.new(1.3, 0.3, 1), at(-2.4, 3.95, 3.2), color, Enum.Material.Neon)
+		local cart = part(
+			"SellCart",
+			Vector3.new(3.6, 1.2, 2.4),
+			at(2.8, 0.6, 1.5),
+			Color3.fromRGB(70, 76, 88),
+			Enum.Material.Metal
+		)
+		cart.CanCollide = false
+		for index = 1, 4 do
+			local chunk = part(
+				"CartOre",
+				Vector3.new(0.9, 0.9, 0.9),
+				at(2 + (index % 2) * 1.2, 1.5 + math.floor(index / 3) * 0.7, 1.2 + math.floor(index / 2) * 0.6),
+				if index % 2 == 0 then gold else color,
+				Enum.Material.Neon,
+				Enum.PartType.Ball
+			)
+			chunk.CanCollide = false
+		end
+	else
+		-- Tienda general: toldo, cajas y productos.
+		part(
+			"ShopAwning",
+			Vector3.new(9.2, 0.25, 3.2),
+			at(0, 5.3, 1.4) * CFrame.Angles(math.rad(-16), 0, 0),
+			color,
+			Enum.Material.Fabric
+		)
+		for index = -2, 2 do
+			part(
+				"ShopStripe",
+				Vector3.new(0.85, 0.06, 3.2),
+				at(index * 1.8, 5.32, 1.4) * CFrame.Angles(math.rad(-16), 0, 0),
+				Color3.fromRGB(250, 250, 245),
+				Enum.Material.Fabric
+			)
+		end
+		for side = -1, 1, 2 do
+			part(
+				"ShopCrate",
+				Vector3.new(1.8, 1.8, 1.8),
+				at(side * 4.9, 0.9, 1.5),
+				Color3.fromRGB(132, 96, 58),
+				Enum.Material.WoodPlanks
+			)
+		end
+		for index = -1, 1, 2 do
+			local goods = part(
+				"ShopGoods",
+				Vector3.new(1, 1, 1),
+				at(index * 1.4, 3.3, 3.2),
+				if index == 1 then gold else color,
+				Enum.Material.Neon,
+				Enum.PartType.Ball
+			)
+			goods.CanCollide = false
+		end
+	end
+
 	return pad
+end
+
+--- Caminito de piedra desde el camino central hasta cada puesto.
+local function createBranchPath(parent: Instance, x: number, z: number)
+	local inner = 6
+	local outer = math.abs(x) - 4
+	if outer <= inner then
+		return
+	end
+	local length = outer - inner
+	local centerX = if x < 0 then -(inner + length / 2) else inner + length / 2
+	createPartAt(
+		parent,
+		"ShopBranchPath",
+		Vector3.new(length, 0.12, 6),
+		Vector3.new(centerX, 0.66, z),
+		Color3.fromRGB(126, 120, 110),
+		Enum.Material.Cobblestone
+	)
+end
+
+--- Techo de la celda: cierra el cielo y añade tiras de luz.
+local function createCeiling(
+	parent: Instance,
+	centerZ: number,
+	namePrefix: string,
+	color: Color3,
+	accent: Color3,
+	material: Enum.Material
+)
+	createPartAt(
+		parent,
+		`{namePrefix}Ceiling`,
+		Vector3.new(ZONE_WIDTH + 20, 2, CELL_DEPTH + 4),
+		Vector3.new(0, WALL_HEIGHT + 1, centerZ),
+		color,
+		material
+	)
+
+	-- Cuatro tiras de luz repartidas para que la celda no quede a oscuras.
+	for row = -1, 1, 2 do
+		for side = -1, 1, 2 do
+			local light = createPartAt(
+				parent,
+				`{namePrefix}CeilingLight`,
+				Vector3.new(10, 0.2, 30),
+				Vector3.new(side * 30, WALL_HEIGHT - 0.4, centerZ + row * 38),
+				accent,
+				Enum.Material.Neon
+			)
+			light.CanCollide = false
+			addLight(light, accent, 1.1, 46)
+		end
+	end
 end
 
 local function createServicePad(
@@ -577,6 +863,95 @@ local function setOreHidden(state: OreState, hidden: boolean)
 	end
 end
 
+local oreRandom = Random.new()
+
+--- Puntos que un mineral debe evitar: placas de vender/base, compuertas y lava.
+local function zoneAvoidPoints(zoneIndex: number, centerZ: number): { Vector2 }
+	local points: { Vector2 } = {
+		Vector2.new(0, centerZ - 48),
+		Vector2.new(48, centerZ + 42),
+		Vector2.new(-48, centerZ + 42),
+	}
+	if zoneIndex == 3 then
+		-- Las dos charcas de lava del Volcán.
+		table.insert(points, Vector2.new(-58, centerZ + 28))
+		table.insert(points, Vector2.new(58, centerZ - 28))
+	end
+	return points
+end
+
+local function isValidOreSpot(zoneIndex: number, x: number, z: number, ignoreModel: Model?): boolean
+	if math.abs(x) < ORE_PATH_HALF_WIDTH or math.abs(x) > ORE_X_LIMIT then
+		return false
+	end
+
+	local centerZ = zoneCenterZ(zoneIndex)
+	if math.abs(z - centerZ) > ORE_Z_LIMIT then
+		return false
+	end
+
+	local point = Vector2.new(x, z)
+	for _, avoid in zoneAvoidPoints(zoneIndex, centerZ) do
+		if (point - avoid).Magnitude < ORE_PAD_CLEARANCE then
+			return false
+		end
+	end
+
+	for _, other in ores do
+		if other.zoneIndex == zoneIndex and other.model ~= ignoreModel then
+			local otherPosition = other.core.Position
+			if (Vector2.new(otherPosition.X, otherPosition.Z) - point).Magnitude < ORE_MIN_SPACING then
+				return false
+			end
+		end
+	end
+
+	-- Evita paredes, decoración, placas elevadas y otros minerales.
+	local params = OverlapParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	if ignoreModel then
+		params.FilterDescendantsInstances = { ignoreModel }
+	end
+	params.MaxParts = 8
+	local hits = Workspace:GetPartBoundsInBox(CFrame.new(x, 3, z), Vector3.new(5.5, 3, 5.5), params)
+	return #hits == 0
+end
+
+--- Elige un punto libre. Con `origin`, reaparece cerca del sitio anterior.
+local function chooseOrePosition(zoneIndex: number, origin: Vector3?, ignoreModel: Model?): Vector3
+	local centerZ = zoneCenterZ(zoneIndex)
+
+	for _ = 1, ORE_PLACEMENT_TRIES do
+		local x: number
+		local z: number
+		if origin then
+			local angle = oreRandom:NextNumber(0, math.pi * 2)
+			local distance = oreRandom:NextNumber(ORE_RESPAWN_MIN, ORE_RESPAWN_MAX)
+			x = origin.X + math.cos(angle) * distance
+			z = origin.Z + math.sin(angle) * distance
+		else
+			local side = if oreRandom:NextInteger(0, 1) == 0 then -1 else 1
+			x = side * oreRandom:NextNumber(ORE_PATH_HALF_WIDTH, ORE_X_LIMIT)
+			z = centerZ + oreRandom:NextNumber(-ORE_Z_LIMIT, ORE_Z_LIMIT)
+		end
+		if isValidOreSpot(zoneIndex, x, z, ignoreModel) then
+			return Vector3.new(x, 0, z)
+		end
+	end
+
+	-- Si el origen quedó acorralado, busca en cualquier punto libre de la zona.
+	for _ = 1, ORE_PLACEMENT_TRIES * 2 do
+		local side = if oreRandom:NextInteger(0, 1) == 0 then -1 else 1
+		local x = side * oreRandom:NextNumber(ORE_PATH_HALF_WIDTH, ORE_X_LIMIT)
+		local z = centerZ + oreRandom:NextNumber(-ORE_Z_LIMIT, ORE_Z_LIMIT)
+		if isValidOreSpot(zoneIndex, x, z, ignoreModel) then
+			return Vector3.new(x, 0, z)
+		end
+	end
+
+	return if origin then Vector3.new(origin.X, 0, origin.Z) else Vector3.new(ORE_X_LIMIT - 10, 0, centerZ)
+end
+
 local function breakOre(state: OreState, player: Player)
 	local pickaxe = EconomyService.pickaxeFor(player)
 	if not pickaxe then
@@ -623,6 +998,12 @@ local function breakOre(state: OreState, player: Player)
 		if not state.model.Parent then
 			return
 		end
+
+		-- Reaparece cerca del sitio anterior, pero en un punto libre distinto.
+		local oldPosition = state.core.Position
+		local spot = chooseOrePosition(state.zoneIndex, Vector3.new(oldPosition.X, 0, oldPosition.Z), state.model)
+		state.model:PivotTo(CFrame.new(spot.X, 2.2, spot.Z))
+
 		state.health = state.maxHealth
 		state.active = true
 		updateOreBar(state)
@@ -1001,11 +1382,12 @@ local function createZoneSign(parent: Instance, zoneIndex: number, centerZ: numb
 end
 
 local function createRebirthMonument(parent: Instance, centerZ: number)
+	local monumentZ = centerZ - 48
 	local platform = createPartAt(
 		parent,
 		"RebirthPlatform",
 		Vector3.new(12, 1, 12),
-		Vector3.new(-48, FLOOR_TOP + 0.5, centerZ + 42),
+		Vector3.new(0, FLOOR_TOP + 0.5, monumentZ),
 		Color3.fromRGB(82, 60, 105),
 		Enum.Material.Slate
 	)
@@ -1013,7 +1395,7 @@ local function createRebirthMonument(parent: Instance, centerZ: number)
 		parent,
 		"RebirthPedestal",
 		Vector3.new(5, 4, 5),
-		Vector3.new(-48, FLOOR_TOP + 3, centerZ + 42),
+		Vector3.new(0, FLOOR_TOP + 3, monumentZ),
 		Color3.fromRGB(120, 100, 150),
 		Enum.Material.Marble
 	)
@@ -1021,7 +1403,7 @@ local function createRebirthMonument(parent: Instance, centerZ: number)
 		parent,
 		"RebirthCore",
 		Vector3.new(4, 4, 4),
-		CFrame.new(-48, FLOOR_TOP + 8, centerZ + 42),
+		CFrame.new(0, FLOOR_TOP + 8, monumentZ),
 		Color3.fromRGB(200, 130, 255),
 		Enum.Material.Neon,
 		Enum.PartType.Ball
@@ -1029,9 +1411,9 @@ local function createRebirthMonument(parent: Instance, centerZ: number)
 	core.CanCollide = false
 	addLight(core, Color3.fromRGB(200, 130, 255), 2.2, 26)
 	addSparkles(core, Color3.fromRGB(220, 160, 255), 8)
-	createLabel(core, "RENACER", 0)
+	createLabel(core, "RENACER FINAL", 0)
 
-	local prompt = createPrompt(platform, "Renacer", "Monumento", 0.8, 10)
+	local prompt = createPrompt(platform, "Renacer", "Todas las zonas", 0.8, 10)
 	prompt.Triggered:Connect(function(player: Player)
 		if EconomyService.rebirth(player) then
 			FxService.burst(core.Position, Color3.fromRGB(200, 130, 255), 30)
@@ -1086,25 +1468,19 @@ local function buildShopPlatform(parent: Instance, centerZ: number)
 		)
 	end
 
-	local signPosition = Vector3.new(-24, 4, centerZ + 58)
-	createPartAt(
-		parent,
-		"ShopSignPost",
-		Vector3.new(0.5, 4, 0.5),
-		Vector3.new(signPosition.X, 2, signPosition.Z),
-		Color3.fromRGB(48, 50, 60),
-		Enum.Material.Metal
-	)
+	createCeiling(parent, centerZ, "Shop", SHOP_THEME.Wall, SHOP_THEME.Accent, SHOP_THEME.WallMaterial)
+
+	-- Cartel grande en la pared de entrada, para no estorbar a los puestos.
 	local shopSign = createPartAt(
 		parent,
 		"ShopSign",
-		Vector3.new(20, 2.5, 0.4),
-		signPosition,
+		Vector3.new(24, 3, 0.4),
+		Vector3.new(0, 24, FIRST_WALL_Z - WALL_THICKNESS / 2 - 0.3),
 		Color3.fromRGB(24, 26, 34),
 		Enum.Material.SmoothPlastic
 	)
 	shopSign.CanCollide = false
-	createLabel(shopSign, "CAMPAMENTO · TIENDAS Y SERVICIOS", 0)
+	createSurfaceSign(shopSign, "CAMPAMENTO · TIENDAS Y SERVICIOS")
 
 	local spawn = Instance.new("SpawnLocation")
 	spawn.Name = "Spawn"
@@ -1117,134 +1493,150 @@ local function buildShopPlatform(parent: Instance, centerZ: number)
 	spawn.TopSurface = Enum.SurfaceType.Smooth
 	spawn.Parent = parent
 
-	createServicePad(
-		parent,
-		Vector3.new(48, 0, centerZ + 52),
-		Color3.fromRGB(46, 160, 86),
-		"VENDER",
-		"Vender",
-		0,
-		function(player)
-			EconomyService.sell(player)
-		end
-	)
-
-	createServicePad(
-		parent,
-		Vector3.new(-30, 0, centerZ + 52),
-		Color3.fromRGB(140, 110, 240),
-		"ATAJOS",
-		"Abrir atajos",
-		0,
-		function(player)
-			if openShortcutsEvent then
-				openShortcutsEvent:FireClient(player)
-			end
-		end
-	)
-
 	local kiosks: { KioskDef } = {
 		{
+			Kind = "shop",
 			Label = "TIENDA",
 			Color = Color3.fromRGB(64, 128, 220),
 			ActionText = "Abrir tienda",
+			X = 54,
+			Z = 28,
 			OnTriggered = function(player)
 				EconomyService.openShop(player)
 			end,
 		},
 		{
-			Label = "PICOS",
-			Color = Color3.fromRGB(60, 200, 190),
-			ActionText = "Abrir tienda de picos",
+			Kind = "event",
+			Label = "EVENTO",
+			Color = Color3.fromRGB(235, 90, 90),
+			ActionText = "Abrir evento del día",
+			X = -42,
+			Z = -6,
 			OnTriggered = function(player)
-				EconomyService.openPickaxes(player)
+				EconomyService.openEvent(player)
 			end,
 		},
 		{
+			Kind = "pets",
 			Label = "MASCOTAS",
 			Color = Color3.fromRGB(225, 110, 190),
 			ActionText = "Abrir mascotas",
+			X = -52,
+			Z = 20,
 			OnTriggered = function(player)
 				EconomyService.openPets(player)
 			end,
 		},
 		{
-			Label = "HUEVOS",
+			Kind = "fusion",
+			Label = "FUSIÓN",
 			Color = Color3.fromRGB(255, 210, 70),
-			ActionText = "Abrir huevos",
+			ActionText = "Abrir fusión y huevos",
+			X = 38,
+			Z = 2,
 			OnTriggered = function(player)
 				EconomyService.openEggs(player)
 			end,
 		},
 		{
-			Label = "LOGROS",
-			Color = Color3.fromRGB(250, 200, 60),
-			ActionText = "Abrir logros",
+			Kind = "pickaxes",
+			Label = "PICOS",
+			Color = Color3.fromRGB(60, 200, 190),
+			ActionText = "Abrir tienda de picos",
+			X = 54,
+			Z = -22,
 			OnTriggered = function(player)
-				EconomyService.openAchievements(player)
+				EconomyService.openPickaxes(player)
 			end,
 		},
 		{
-			Label = "DIARIAS",
-			Color = Color3.fromRGB(100, 200, 255),
-			ActionText = "Abrir misiones diarias",
-			OnTriggered = function(player)
-				EconomyService.openDaily(player)
-			end,
-		},
-		{
-			Label = "SEMANAL",
-			Color = Color3.fromRGB(160, 120, 255),
-			ActionText = "Abrir misiones semanales",
-			OnTriggered = function(player)
-				EconomyService.openWeekly(player)
-			end,
-		},
-		{
+			Kind = "streak",
 			Label = "RACHA",
 			Color = Color3.fromRGB(255, 170, 60),
 			ActionText = "Abrir racha diaria",
+			X = -52,
+			Z = -30,
 			OnTriggered = function(player)
 				EconomyService.openStreak(player)
 			end,
 		},
 		{
-			Label = "EVENTO",
-			Color = Color3.fromRGB(235, 90, 90),
-			ActionText = "Abrir evento del día",
+			Kind = "achievements",
+			Label = "LOGROS",
+			Color = Color3.fromRGB(250, 200, 60),
+			ActionText = "Abrir logros",
+			X = 36,
+			Z = -46,
 			OnTriggered = function(player)
-				EconomyService.openEvent(player)
+				EconomyService.openAchievements(player)
+			end,
+		},
+		{
+			Kind = "weekly",
+			Label = "SEMANAL",
+			Color = Color3.fromRGB(160, 120, 255),
+			ActionText = "Abrir misiones semanales",
+			X = -38,
+			Z = -52,
+			OnTriggered = function(player)
+				EconomyService.openWeekly(player)
+			end,
+		},
+		{
+			Kind = "daily",
+			Label = "DIARIAS",
+			Color = Color3.fromRGB(100, 200, 255),
+			ActionText = "Abrir misiones diarias",
+			X = 52,
+			Z = -52,
+			OnTriggered = function(player)
+				EconomyService.openDaily(player)
+			end,
+		},
+		{
+			Kind = "shortcuts",
+			Label = "ATAJOS",
+			Color = Color3.fromRGB(140, 110, 240),
+			ActionText = "Abrir atajos",
+			X = -32,
+			Z = 46,
+			OnTriggered = function(player)
+				if openShortcutsEvent then
+					openShortcutsEvent:FireClient(player)
+				end
+			end,
+		},
+		{
+			Kind = "sell",
+			Label = "VENDER",
+			Color = Color3.fromRGB(46, 160, 86),
+			ActionText = "Vender mineral",
+			X = 34,
+			Z = 52,
+			OnTriggered = function(player)
+				EconomyService.sell(player)
 			end,
 		},
 	}
 
-	for index, def in kiosks do
-		local spacing = if #kiosks > 1 then math.min(12, 84 / (#kiosks - 1)) else 0
-		local z = centerZ + 34 - (index - 1) * spacing
-		createKiosk(
-			parent,
-			Vector3.new(60, FLOOR_TOP, z),
-			Vector3.new(0, FLOOR_TOP, z),
-			def.Color,
-			def.Label,
-			def.ActionText,
-			def.OnTriggered
-		)
+	for _, def in kiosks do
+		local z = centerZ + def.Z
+		createBranchPath(parent, def.X, z)
+		createKiosk(parent, Vector3.new(def.X, FLOOR_TOP, z), Vector3.new(0, FLOOR_TOP, z), def)
 	end
-
-	createRebirthMonument(parent, centerZ)
 
 	createLamp(parent, Vector3.new(-11, FLOOR_TOP, centerZ + 22))
 	createLamp(parent, Vector3.new(11, FLOOR_TOP, centerZ - 22))
-	createTree(parent, Vector3.new(-58, 0, centerZ + 18), 1.0, Color3.fromRGB(78, 148, 80))
-	createTree(parent, Vector3.new(-58, 0, centerZ - 46), 0.9, Color3.fromRGB(70, 138, 74))
-	createRock(
-		parent,
-		Vector3.new(-62, 1.4, centerZ + 56),
-		Vector3.new(7, 2.8, 5),
-		Color3.fromRGB(116, 110, 98),
-		Enum.Material.Rock
-	)
+	for _, corner in
+		{
+			Vector3.new(-62, 0, centerZ + 58),
+			Vector3.new(62, 0, centerZ + 58),
+			Vector3.new(-62, 0, centerZ - 58),
+			Vector3.new(62, 0, centerZ - 58),
+		}
+	do
+		createTree(parent, corner, 0.8, Color3.fromRGB(74, 142, 78))
+	end
 end
 
 local function buildZone(parent: Instance, zoneIndex: number)
@@ -1294,6 +1686,7 @@ local function buildZone(parent: Instance, zoneIndex: number)
 
 	createSideWalls(parent, zoneIndex, centerZ)
 	createZoneSign(parent, zoneIndex, centerZ)
+	createCeiling(parent, centerZ, `Zone{zoneIndex}`, theme.Wall, theme.Accent, theme.WallMaterial)
 
 	createServicePad(
 		parent,
@@ -1321,19 +1714,17 @@ local function buildZone(parent: Instance, zoneIndex: number)
 		end
 	)
 
-	local oreIndex = 0
-	for side = -1, 1, 2 do
-		for row = 1, 2 do
-			for column = 1, 5 do
-				oreIndex += 1
-				local x = side * (12 + (column - 1) * 8)
-				local z = centerZ + 6 - (row - 1) * 9
-				createOre(parent, zoneIndex, oreIndex, Vector3.new(x, 0, z))
-			end
-		end
+	decorateZone(parent, zoneIndex, centerZ)
+
+	-- El monumento de rebirth está al final del mapa, en la última zona.
+	if zoneIndex == ZONE_COUNT then
+		createRebirthMonument(parent, centerZ)
 	end
 
-	decorateZone(parent, zoneIndex, centerZ)
+	-- 20 minerales repartidos al azar y separados de paredes, camino y placas.
+	for oreIndex = 1, 20 do
+		createOre(parent, zoneIndex, oreIndex, chooseOrePosition(zoneIndex))
+	end
 end
 
 local function buildAmbient(parent: Instance)
@@ -1363,9 +1754,12 @@ local function buildAmbient(parent: Instance)
 end
 
 local function setupLighting()
-	Lighting.Ambient = Color3.fromRGB(96, 98, 112)
+	-- Las celdas ahora tienen techo: la luz ambiental debe sostener el interior.
+	Lighting.Ambient = Color3.fromRGB(138, 140, 158)
 	Lighting.OutdoorAmbient = Color3.fromRGB(155, 160, 175)
-	Lighting.Brightness = 2.2
+	Lighting.Brightness = 2.4
+	Lighting.EnvironmentDiffuseScale = 0.6
+	Lighting.EnvironmentSpecularScale = 0.35
 	Lighting.ClockTime = 14.4
 	Lighting.GeographicLatitude = 18
 	Lighting.FogColor = Color3.fromRGB(130, 145, 170)
@@ -1442,7 +1836,7 @@ local function buildWorld(): Folder
 		Enum.Material.SmoothPlastic
 	)
 	entranceSign.CanCollide = false
-	createLabel(entranceSign, `{Config.Game.Name} · v{Config.Game.Version}`, 0)
+	createSurfaceSign(entranceSign, `{Config.Game.Name} · v{Config.Game.Version}`)
 
 	buildShopPlatform(world, SHOP_CENTER_Z)
 	createGate(world, 1)
