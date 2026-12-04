@@ -36,6 +36,8 @@ export type PlayerData = {
 	autoMineLevel: number,
 	ownedPets: { string },
 	equippedPet: string,
+	ownedPickaxes: { string },
+	equippedPickaxe: string,
 	petLevels: { [string]: number },
 	petCopies: { [string]: number },
 	achievements: { string },
@@ -60,6 +62,8 @@ function PlayerData.defaults(): PlayerData
 		autoMineLevel = 0,
 		ownedPets = {},
 		equippedPet = "",
+		ownedPickaxes = {},
+		equippedPickaxe = "",
 		petLevels = {},
 		petCopies = {},
 		achievements = {},
@@ -223,12 +227,18 @@ function PlayerData.sanitize(
 	achievementIds: { string }?,
 	dailyMissionIds: { string }?,
 	weeklyMissionIds: { string }?,
-	fusionMaxLevel: number?
+	fusionMaxLevel: number?,
+	pickaxeIds: { string }?
 ): PlayerData
 	local defaults = PlayerData.defaults()
 	local data: any = if type(raw) == "table" then raw else {}
 	local ownedPets = sanitizeIds(data.ownedPets, petIds)
 	local maxPetLevel = fusionMaxLevel or 1
+	local ownedPickaxes = sanitizeIds(data.ownedPickaxes, pickaxeIds)
+	local equippedPickaxe = ""
+	if type(data.equippedPickaxe) == "string" and table.find(ownedPickaxes, data.equippedPickaxe) then
+		equippedPickaxe = data.equippedPickaxe
+	end
 
 	return {
 		cash = sanitizeNumber(data.cash, defaults.cash, 0),
@@ -238,6 +248,8 @@ function PlayerData.sanitize(
 		autoMineLevel = sanitizeNumber(data.autoMineLevel, defaults.autoMineLevel, 0),
 		ownedPets = ownedPets,
 		equippedPet = sanitizeEquipped(data.equippedPet, ownedPets),
+		ownedPickaxes = ownedPickaxes,
+		equippedPickaxe = equippedPickaxe,
 		petLevels = sanitizePetLevels(data.petLevels, ownedPets, maxPetLevel),
 		petCopies = sanitizePetCopies(data.petCopies, ownedPets),
 		achievements = sanitizeIds(data.achievements, achievementIds),

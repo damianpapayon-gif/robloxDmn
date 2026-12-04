@@ -44,6 +44,13 @@ for _, mission in Config.Weekly.Missions do
 	table.insert(weeklyMissionIds, mission.Id)
 end
 
+local pickaxeIds: { string } = { Config.Pickaxes.Default.Id }
+for _, zonePickaxes in Config.Pickaxes.Zones do
+	for _, pickaxe in zonePickaxes do
+		table.insert(pickaxeIds, pickaxe.Id)
+	end
+end
+
 local liveStore = ProfileStore.New(Config.Data.StoreName, PlayerData.defaults())
 local useMock = RunService:IsStudio() and Config.Data.UseMockInStudio
 local store = if useMock then liveStore.Mock else liveStore
@@ -93,7 +100,8 @@ local function loadProfile(player: Player)
 		achievementIds,
 		dailyMissionIds,
 		weeklyMissionIds,
-		Config.PetFusion.MaxLevel
+		Config.PetFusion.MaxLevel,
+		pickaxeIds
 	)
 
 	profile.OnSessionEnd:Connect(function()

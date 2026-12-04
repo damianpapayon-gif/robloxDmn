@@ -11,6 +11,7 @@ local Config = require(Shared:WaitForChild("Config"))
 local Economy = require(Shared:WaitForChild("Economy"))
 local Logger = require(Shared:WaitForChild("Logger"))
 local Pets = require(Shared:WaitForChild("Pets"))
+local Pickaxes = require(Shared:WaitForChild("Pickaxes"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local Types = require(Shared:WaitForChild("Types"))
 local Weeklies = require(Shared:WaitForChild("Weeklies"))
@@ -64,7 +65,7 @@ function HudController.start()
 	local panel = Instance.new("Frame")
 	panel.Name = "Stats"
 	panel.Position = UDim2.fromOffset(16, 16)
-	panel.Size = UDim2.fromOffset(280, 250)
+	panel.Size = UDim2.fromOffset(280, 274)
 	panel.BackgroundColor3 = Color3.fromRGB(18, 20, 28)
 	panel.BackgroundTransparency = 0.15
 	panel.BorderSizePixel = 0
@@ -98,24 +99,33 @@ function HudController.start()
 	)
 	local petLabel =
 		addLabel(panel, "Pet", "Mascota: ninguna [M]", 15, Color3.fromRGB(240, 160, 220), 5, Enum.Font.GothamMedium)
+	local pickaxeLabel = addLabel(
+		panel,
+		"Pickaxe",
+		"Pico: madera · daño 1 [P]",
+		15,
+		Color3.fromRGB(120, 225, 215),
+		6,
+		Enum.Font.GothamMedium
+	)
 	local streakLabel = addLabel(
 		panel,
 		"Streak",
 		"Racha: 0 días · récord 0 [R]",
 		15,
 		Color3.fromRGB(255, 200, 80),
-		6,
+		7,
 		Enum.Font.GothamMedium
 	)
 	local eventLabel =
-		addLabel(panel, "Event", "Evento: ninguno [T]", 15, Color3.fromRGB(255, 140, 140), 7, Enum.Font.GothamMedium)
+		addLabel(panel, "Event", "Evento: ninguno [T]", 15, Color3.fromRGB(255, 140, 140), 8, Enum.Font.GothamMedium)
 	local weeklyLabel = addLabel(
 		panel,
 		"Weekly",
 		"Semanal: 0/3 listas [Y]",
 		15,
 		Color3.fromRGB(190, 160, 255),
-		8,
+		9,
 		Enum.Font.GothamMedium
 	)
 
@@ -127,7 +137,7 @@ function HudController.start()
 	hint.BackgroundTransparency = 1
 	hint.Font = Enum.Font.GothamMedium
 	hint.Text =
-		"E: minar · Verde: vender · Azul/B: tienda · M: mascotas · H: huevos y fusión\nK: misiones · Y: semanal · R: racha · T: evento · L: logros · Monumento: rebirth · Compuertas: avanzar"
+		"Clic/tap sobre el mineral: picar · Verde: vender · Azul/B: tienda · P: picos · M: mascotas · H: huevos\nK: misiones · Y: semanal · R: racha · T: evento · L: logros · Monumento: rebirth · Compuertas: avanzar"
 	hint.TextColor3 = Color3.fromRGB(235, 235, 235)
 	hint.TextSize = 14
 	hint.TextStrokeTransparency = 0.6
@@ -182,6 +192,9 @@ function HudController.start()
 		end
 		streakLabel.Text = `Racha: {payload.login.streak} días · récord {payload.login.best} [R]`
 		eventLabel.Text = `Evento: {payload.event.Name} [T]`
+
+		local equippedPickaxe = Pickaxes.equipped(payload.equippedPickaxe, payload.ownedPickaxes, Config.Pickaxes)
+		pickaxeLabel.Text = `Pico: {equippedPickaxe.Name} · daño {equippedPickaxe.Damage} [P]`
 
 		local weeklyMissions =
 			Weeklies.missionsForWeek(Config.Weekly.Missions, Config.Weekly.Count, payload.weekly.week)

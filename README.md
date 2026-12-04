@@ -32,35 +32,39 @@ Plugin de Studio: `%LOCALAPPDATA%\Roblox\Plugins\Rojo.rbxm`.
 3. En VS Code, ejecuta la tarea **Rojo: Serve (sync con Studio)** (`Ctrl+Shift+B` o
    *Terminal → Run Task*).
 4. En Studio: pestaña **Plugins** → **Rojo** → **Connect** (`localhost:34872`).
-5. Pulsa **Play** en Studio. Verás en la consola `[Server][Info] Iniciando Robloxdamian v0.13.0`.
+5. Pulsa **Play** en Studio. Verás en la consola `[Server][Info] Iniciando Robloxdamian v0.14.0`.
 
 A partir de ahí, cada archivo que guardes en `src/` se aplica al instante en Studio.
 
-## Prototipo jugable (v0.13.0)
+## Prototipo jugable (v0.14.0)
 
-Loop: **minar → vender → mejorar en la tienda → equipar mascotas → abrir huevos y
-fusionar → desbloquear zonas → renacer**.
+Loop: **picar mineral → vender → comprar picos y mejoras → equipar mascotas → abrir
+huevos y fusionar → desbloquear zonas → renacer**.
 
 - 6 zonas con minerales de distinto valor: 5 $, 15 $, 40 $, 120 $, 400 $ y 1.200 $ por unidad.
-- Cada zona tiene 20 minerales: mantén **E** para minar (reaparecen a los 6 s).
+- Cada zona tiene 20 minerales con vida propia: **haz clic/tap sobre el bloque** para
+  picarlo. Reaparecen a los 6 s. El pico de madera tarda 3 golpes en la zona 1.
+- **Tienda de picos (kiosco turquesa o tecla P)**: 3 picos por zona, cada uno más
+  poderoso y caro que el anterior. Comprar un pico lo equipa al momento.
 - **Pad verde (VENDER)**: vende todo el mineral; cada zona paga su valor y se aplica
   el multiplicador de rebirth.
-- **Campamento base**: kiosco azul (TIENDA, también tecla **B** o botón), rosa
-  (MASCOTAS, **M**), amarillo (HUEVOS, **H**), dorado (LOGROS, **L**), celeste
-  (DIARIAS, **K**), violeta (SEMANAL, **Y**), naranja (RACHA, **R**) y rojo (EVENTO, **T**).
+- **Campamento base**: kiosco azul (TIENDA, también tecla **B** o botón), turquesa
+  (PICOS, **P**), rosa (MASCOTAS, **M**), amarillo (HUEVOS, **H**), dorado (LOGROS,
+  **L**), celeste (DIARIAS, **K**), violeta (SEMANAL, **Y**), naranja (RACHA, **R**) y
+  rojo (EVENTO, **T**).
 - **Monumento del campamento (RENACER)**: reinicia cash y mochila a cambio de +0.5x de
-  venta permanente. Las zonas desbloqueadas y las mascotas se conservan.
+  venta permanente. Las zonas desbloqueadas, las mascotas y los picos se conservan.
 - **Compuertas**: al fondo de cada zona hay una compuerta que oculta la siguiente.
   Si está bloqueada, se compra con cash; al avanzar te deja justo al otro lado.
 - **Pad BASE** en las zonas 2-6: vuelve al campamento sin recorrer todo el mapa.
-- HUD con cash, mineral/capacidad, nivel, rebirth, mascota, racha, evento, semanal y avisos.
-- **Efectos**: chispas al minar/vender/mejorar, "+cash" flotante, sonidos y aviso de
+- HUD con cash, mineral/capacidad, nivel, rebirth, mascota, pico, racha, evento, semanal y avisos.
+- **Efectos**: chispas al picar/vender/mejorar, "+cash" flotante, sonidos y aviso de
   rebirth (se puede apagar en `Config.Fx`).
-- Todo autoritativo en el servidor: el cliente solo pinta el estado.
+- Todo autoritativo en el servidor: el cliente solo pinta el estado y envía clics de compra.
 - **Datos persistentes** con ProfileStore: cash, nivel, rebirths, mejoras, mascotas,
-  niveles y copias de fusión, logros, misiones diarias y semanales, racha, zonas
-  desbloqueadas y estadísticas se guardan automáticamente (sesión bloqueada, reintentos
-  y guardado al salir).
+  niveles y copias de fusión, picos comprados y equipados, logros, misiones diarias y
+  semanales, racha, zonas desbloqueadas y estadísticas se guardan automáticamente
+  (sesión bloqueada, reintentos y guardado al salir).
 
 ### Mundo visual
 
@@ -78,14 +82,14 @@ compuerta del fondo de cada zona.
 - Las zonas 2-6 incluyen un **pad BASE** para volver al campamento y un **pad VENDER**
   para vaciar la mochila sin tener que retroceder.
 
-| Zona | Tema visual | Mineral |
-| --- | --- | --- |
-| Cantera | Pradera con árboles y rocas | 5 $ |
-| Cueva | Roca oscura y estalagmitas | 15 $ |
-| Volcán | Basalto, lava y humo | 40 $ |
-| Cristal | Hielo y cristales luminosos | 120 $ |
-| Abismo | Rocas flotantes y cristales violetas | 400 $ |
-| Estelar | Orbes flotantes y luz azul | 1.200 $ |
+| Zona | Tema visual | Mineral | Vida del bloque |
+| --- | --- | --- | --- |
+| Cantera | Pradera con árboles y rocas | 5 $ | 3 |
+| Cueva | Roca oscura y estalagmitas | 15 $ | 8 |
+| Volcán | Basalto, lava y humo | 40 $ | 20 |
+| Cristal | Hielo y cristales luminosos | 120 $ | 50 |
+| Abismo | Rocas flotantes y cristales violetas | 400 $ | 120 |
+| Estelar | Orbes flotantes y luz azul | 1.200 $ | 300 |
 
 Cada zona tiene suelo propio, paredes de cañón, bordes de neón, carteles, farolas,
 decoración, partículas y luces. La iluminación global (atmósfera, bloom y corrección de
@@ -104,6 +108,27 @@ Panel con tres mejoras comprables; el servidor valida el cash y aplica el efecto
 
 El auto-minado respeta la capacidad de la mochila y se detiene cuando está llena.
 Los niveles comprados se mantienen al renacer.
+
+### Tienda de picos
+
+Cada zona tiene su propia familia de tres picos. Los picos de una zona solo se pueden
+comprar cuando esa zona está desbloqueada, y cada uno es más potente y más caro que el
+anterior. El pico comprado se equipa automáticamente; desde el panel también puedes
+volver a equipar cualquiera que ya tengas (o el pico de madera inicial).
+
+| Zona | Pico 1 | Pico 2 | Pico 3 |
+| --- | --- | --- | --- |
+| Cantera | Piedra · 1 daño, 0.25 s · 150 $ | Hierro · 2 daño · 900 $ | Acero · 3 daño (1 golpe) · 3.000 $ |
+| Cueva | Cobre · 4 daño · 3.500 $ | Bronce · 6 daño · 14.000 $ | Obsidiana · 8 daño · 50.000 $ |
+| Volcán | Magma · 10 daño · 60.000 $ | Basalto · 15 daño · 250.000 $ | Fuego · 20 daño · 900.000 $ |
+| Cristal | Hielo · 25 daño · 1,2 M | Glacial · 38 daño · 5 M | Diamante · 50 daño · 18 M |
+| Abismo | Vacío · 60 daño · 25 M | Abisal · 90 daño · 100 M | Sombras · 120 daño · 350 M |
+| Estelar | Meteorito · 150 daño · 500 M | Cometa · 225 daño · 2.000 M | Supernova · 300 daño · 7.000 M |
+
+El primer pico de cada zona mantiene el daño del anterior pero reduce el tiempo entre
+golpes; el segundo conserva esa cadencia y sube el daño; el tercero rompe el bloque de
+esa zona en un solo golpe. La vida del mineral sube con la zona, así que un pico antiguo
+sigue funcionando pero tarda más.
 
 ### Mascotas
 

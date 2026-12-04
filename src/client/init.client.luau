@@ -15,6 +15,7 @@ local log = Logger.new("Client")
 
 local HudController = require(script.controllers.HudController)
 local ShopController = require(script.controllers.ShopController)
+local PickaxeController = require(script.controllers.PickaxeController)
 local PetController = require(script.controllers.PetController)
 local AchievementController = require(script.controllers.AchievementController)
 local DailyController = require(script.controllers.DailyController)
@@ -26,6 +27,7 @@ local EggController = require(script.controllers.EggController)
 local controllers: { { name: string, start: () -> () } } = {
 	HudController,
 	ShopController,
+	PickaxeController,
 	PetController,
 	AchievementController,
 	DailyController,

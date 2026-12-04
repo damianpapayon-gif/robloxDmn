@@ -10,6 +10,7 @@ local Eggs = require("../src/shared/Eggs")
 local Events = require("../src/shared/Events")
 local Fusion = require("../src/shared/Fusion")
 local Pets = require("../src/shared/Pets")
+local Pickaxes = require("../src/shared/Pickaxes")
 local PlayerData = require("../src/shared/PlayerData")
 local Streaks = require("../src/shared/Streaks")
 local Table = require("../src/shared/Table")
@@ -872,6 +873,77 @@ test("PlayerData.sanitize garantiza la zona 1", function()
 	local data = PlayerData.sanitize({ unlockedZones = {} }, 4)
 	assert(#data.unlockedZones == 1)
 	assert(data.unlockedZones[1] == 1)
+end)
+
+test("Pickaxes.find encuentra el pico por defecto y los de zona", function()
+	local default = Pickaxes.find("wood", Config.Pickaxes)
+	local pickaxe = Pickaxes.find("cantera_3", Config.Pickaxes)
+	assert(default and default.Id == "wood")
+	assert(pickaxe and pickaxe.Damage == 3)
+	assert(Pickaxes.find("no_existe", Config.Pickaxes) == nil)
+end)
+
+test("Pickaxes.forZone devuelve tres picos por zona", function()
+	for zoneIndex = 1, #Config.Zones do
+		local pickaxes = Pickaxes.forZone(zoneIndex, Config.Pickaxes)
+		assert(#pickaxes == 3, `zona {zoneIndex} debe tener 3 picos`)
+	end
+end)
+
+test("Pickaxes escala daño y coste entre zonas", function()
+	local lastDamage = 0
+	local lastCost = 0
+	for zoneIndex = 1, #Config.Zones do
+		for _, pickaxe in Pickaxes.forZone(zoneIndex, Config.Pickaxes) do
+			assert(pickaxe.Damage > lastDamage, `daño de {pickaxe.Id} debe subir`)
+			assert(pickaxe.Cost > lastCost, `coste de {pickaxe.Id} debe subir`)
+			lastDamage = pickaxe.Damage
+			lastCost = pickaxe.Cost
+		end
+	end
+end)
+
+test("Pickaxes.hitsToBreak respeta la vida del mineral", function()
+	local zoneHealth = Config.Zones[1].Health
+	assert(Pickaxes.hitsToBreak(Config.Pickaxes.Default.Damage, zoneHealth) == 3)
+	assert(Pickaxes.hitsToBreak(2, zoneHealth) == 2)
+	assert(Pickaxes.hitsToBreak(3, zoneHealth) == 1)
+	assert(Pickaxes.hitsToBreak(4, Config.Zones[2].Health) == 2)
+	assert(Pickaxes.hitsToBreak(8, Config.Zones[2].Health) == 1)
+end)
+
+test("Pickaxes.equipped cae al pico de madera si no lo tienes", function()
+	local default = Config.Pickaxes.Default
+	assert(Pickaxes.damageFor("", {}, Config.Pickaxes) == default.Damage)
+	assert(Pickaxes.damageFor("cueva_1", {}, Config.Pickaxes) == default.Damage)
+	assert(Pickaxes.damageFor("cueva_1", { "cueva_1" }, Config.Pickaxes) == 4)
+end)
+
+test("Pickaxes.allIds incluye el pico por defecto", function()
+	local ids = Pickaxes.allIds(Config.Pickaxes)
+	assert(#ids == 1 + 3 * #Config.Zones)
+	assert(ids[1] == Config.Pickaxes.Default.Id)
+end)
+
+test("PlayerData.sanitize sanea los picos comprados", function()
+	local pickaxeIds = Pickaxes.allIds(Config.Pickaxes)
+	local data = PlayerData.sanitize({
+		ownedPickaxes = { "cantera_1", "cantera_1", "cueva_2", "invalido", 5 },
+		equippedPickaxe = "cueva_2",
+	}, #Config.Zones, nil, nil, nil, nil, nil, pickaxeIds)
+	assert(#data.ownedPickaxes == 2)
+	assert(data.ownedPickaxes[1] == "cantera_1")
+	assert(data.ownedPickaxes[2] == "cueva_2")
+	assert(data.equippedPickaxe == "cueva_2")
+end)
+
+test("PlayerData.sanitize quita un pico equipado que no posees", function()
+	local pickaxeIds = Pickaxes.allIds(Config.Pickaxes)
+	local data = PlayerData.sanitize({
+		ownedPickaxes = { "cantera_1" },
+		equippedPickaxe = "estelar_3",
+	}, #Config.Zones, nil, nil, nil, nil, nil, pickaxeIds)
+	assert(data.equippedPickaxe == "")
 end)
 
 print(`\n{passed} pasaron, {failed} fallaron`)

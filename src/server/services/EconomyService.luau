@@ -16,6 +16,7 @@ local Events = require(Shared:WaitForChild("Events"))
 local Fusion = require(Shared:WaitForChild("Fusion"))
 local Logger = require(Shared:WaitForChild("Logger"))
 local Pets = require(Shared:WaitForChild("Pets"))
+local Pickaxes = require(Shared:WaitForChild("Pickaxes"))
 local PlayerData = require(Shared:WaitForChild("PlayerData"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local Streaks = require(Shared:WaitForChild("Streaks"))
@@ -47,6 +48,7 @@ local openStreakEvent: RemoteEvent? = nil
 local openEventEvent: RemoteEvent? = nil
 local openWeeklyEvent: RemoteEvent? = nil
 local openEggsEvent: RemoteEvent? = nil
+local openPickaxesEvent: RemoteEvent? = nil
 
 local function totalOre(player: Player): number
 	local zones = oreByZone[player]
@@ -106,6 +108,7 @@ local function pushState(player: Player, message: string?)
 	ensureDaily(data)
 	ensureWeekly(data)
 	local petMultiplier = petMultiplierFor(data)
+	local pickaxe = Pickaxes.equipped(data.equippedPickaxe, data.ownedPickaxes, Config.Pickaxes)
 	local payload: Types.StatePayload = {
 		cash = data.cash,
 		ore = totalOre(player),
@@ -117,6 +120,10 @@ local function pushState(player: Player, message: string?)
 		petMultiplier = petMultiplier,
 		equippedPet = data.equippedPet,
 		ownedPets = data.ownedPets,
+		equippedPickaxe = pickaxe.Id,
+		ownedPickaxes = data.ownedPickaxes,
+		pickaxeDamage = pickaxe.Damage,
+		pickaxeCooldown = pickaxe.Cooldown,
 		petLevels = data.petLevels,
 		petCopies = data.petCopies,
 		totalMined = data.totalMined,
@@ -293,6 +300,113 @@ function EconomyService.addOre(player: Player, zoneIndex: number, amount: number
 		return false
 	end
 	return addOreInternal(player, zoneIndex, amount, false)
+end
+
+--- Pico equipado por el jugador (autoridad del servidor).
+function EconomyService.pickaxeFor(player: Player): Pickaxes.PickaxeDef?
+	local data = DataService.getData(player)
+	if not data then
+		return nil
+	end
+	return Pickaxes.equipped(data.equippedPickaxe, data.ownedPickaxes, Config.Pickaxes)
+end
+
+--- Comprueba si el jugador puede minar en esa zona ahora mismo.
+--- Devuelve false y el motivo si la zona está bloqueada o la mochila llena.
+function EconomyService.canMine(player: Player, zoneIndex: number): (boolean, string?)
+	local data = DataService.getData(player)
+	local zone = Config.Zones[zoneIndex]
+	if not data or not zone then
+		return false, nil
+	end
+	if not isZoneUnlocked(data, zoneIndex) then
+		return false, `Necesitas desbloquear {zone.Name}`
+	end
+
+	local capacity = Economy.capacityForLevel(data.level, Config.Economy)
+	if Economy.remainingSpace(totalOre(player), capacity) <= 0 then
+		return false, "Mochila llena: vende en el pad verde"
+	end
+
+	return true, nil
+end
+
+--- Envía un aviso al jugador (lo usa el mundo al golpear minerales).
+function EconomyService.notify(player: Player, message: string)
+	pushState(player, message)
+end
+
+--- Compra un pico. El pico por defecto no se compra.
+function EconomyService.buyPickaxe(player: Player, pickaxeId: string): (boolean, string)
+	local data = DataService.getData(player)
+	if not data then
+		return false, "Cargando tus datos..."
+	end
+	local pickaxe = Pickaxes.find(pickaxeId, Config.Pickaxes)
+	if not pickaxe then
+		return false, "Pico inválido"
+	end
+	if pickaxe.Id == Config.Pickaxes.Default.Id then
+		return false, "El pico de madera ya es tuyo"
+	end
+	if isRateLimited(player) then
+		return false, "Espera un momento"
+	end
+
+	local zone = Config.Zones[pickaxe.ZoneIndex]
+	if not zone or not isZoneUnlocked(data, pickaxe.ZoneIndex) then
+		return false, `Desbloquea primero {if zone then zone.Name else "la zona"}`
+	end
+	if Pickaxes.isOwned(pickaxe.Id, data.ownedPickaxes, Config.Pickaxes) then
+		return false, `Ya tienes {pickaxe.Name}`
+	end
+	if data.cash < pickaxe.Cost then
+		return false, `Te faltan ${pickaxe.Cost - data.cash} para {pickaxe.Name}`
+	end
+
+	data.cash -= pickaxe.Cost
+	table.insert(data.ownedPickaxes, pickaxe.Id)
+	data.equippedPickaxe = pickaxe.Id
+
+	burstAtPlayer(player, Color3.fromRGB(150, 200, 255), 16)
+	soundAtPlayer(player, Config.Fx.Sounds.Upgrade, 0.5)
+
+	local hits = Pickaxes.hitsToBreak(pickaxe.Damage, zone.Health)
+	local message = `¡{pickaxe.Name}! Daño {pickaxe.Damage} · {hits} golpe(s) por mineral`
+	pushState(player, message)
+	checkAchievements(player)
+	return true, message
+end
+
+--- Equipa un pico ya comprado. `""` vuelve al pico de madera.
+function EconomyService.equipPickaxe(player: Player, pickaxeId: string): (boolean, string)
+	local data = DataService.getData(player)
+	if not data then
+		return false, "Cargando tus datos..."
+	end
+	if isRateLimited(player) then
+		return false, "Espera un momento"
+	end
+
+	if pickaxeId == "" or pickaxeId == Config.Pickaxes.Default.Id then
+		data.equippedPickaxe = ""
+		local message = `{Config.Pickaxes.Default.Name} equipado`
+		pushState(player, message)
+		return true, message
+	end
+
+	local pickaxe = Pickaxes.find(pickaxeId, Config.Pickaxes)
+	if not pickaxe then
+		return false, "Pico inválido"
+	end
+	if not Pickaxes.isOwned(pickaxe.Id, data.ownedPickaxes, Config.Pickaxes) then
+		return false, `No tienes {pickaxe.Name}`
+	end
+
+	data.equippedPickaxe = pickaxe.Id
+	local message = `{pickaxe.Name} equipado · daño {pickaxe.Damage}`
+	pushState(player, message)
+	return true, message
 end
 
 --- Vende todo el mineral (cada zona a su valor, con multiplicador de rebirth).
@@ -480,6 +594,13 @@ end
 function EconomyService.openEggs(player: Player)
 	if openEggsEvent then
 		openEggsEvent:FireClient(player)
+	end
+end
+
+--- Abre la tienda de picos (lo llama el kiosco PICOS).
+function EconomyService.openPickaxes(player: Player)
+	if openPickaxesEvent then
+		openPickaxesEvent:FireClient(player)
 	end
 end
 
@@ -851,7 +972,7 @@ local function onDataLoaded(player: Player)
 		task.defer(EconomyService.applyWalkSpeed, player)
 	end)
 
-	pushState(player, "¡Bienvenido! Mina con E · Mascotas M · Huevos H")
+	pushState(player, "¡Bienvenido! Golpea los minerales con clic/tap · Picos P · Mascotas M")
 	applyLoginStreak(player)
 	checkAchievements(player)
 end
@@ -867,6 +988,7 @@ function EconomyService.start()
 	openEventEvent = Remotes.getOrCreateEvent("OpenEvent")
 	openWeeklyEvent = Remotes.getOrCreateEvent("OpenWeekly")
 	openEggsEvent = Remotes.getOrCreateEvent("OpenEggs")
+	openPickaxesEvent = Remotes.getOrCreateEvent("OpenPickaxes")
 
 	local buyUpgradeFunction = Remotes.getOrCreateFunction("BuyUpgrade")
 	buyUpgradeFunction.OnServerInvoke = function(player: Player, upgradeId: any): (boolean, string)
@@ -916,6 +1038,20 @@ function EconomyService.start()
 		end
 		if action == "fuse" then
 			return EconomyService.fusePet(player, id)
+		end
+		return false, "Acción desconocida"
+	end
+
+	local pickaxeActionFunction = Remotes.getOrCreateFunction("PickaxeAction")
+	pickaxeActionFunction.OnServerInvoke = function(player: Player, action: any, pickaxeId: any): (boolean, string)
+		if type(action) ~= "string" or type(pickaxeId) ~= "string" then
+			return false, "Acción inválida"
+		end
+		if action == "buy" then
+			return EconomyService.buyPickaxe(player, pickaxeId)
+		end
+		if action == "equip" then
+			return EconomyService.equipPickaxe(player, pickaxeId)
 		end
 		return false, "Acción desconocida"
 	end

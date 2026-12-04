@@ -3,8 +3,8 @@
 -- la zona siguiente. Todo se genera por código; la economía vive en EconomyService.
 
 local Lighting = game:GetService("Lighting")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -466,6 +466,144 @@ local function createServicePad(
 	prompt.Triggered:Connect(onTriggered)
 end
 
+type OreState = {
+	model: Model,
+	core: Part,
+	color: Color3,
+	zoneIndex: number,
+	health: number,
+	maxHealth: number,
+	active: boolean,
+	detectors: { ClickDetector },
+	fill: Frame,
+	label: TextLabel,
+	billboard: BillboardGui,
+}
+
+local ores: { [number]: OreState } = {}
+local lastSwing: { [Player]: number } = {}
+
+local function createOreBar(core: Part, health: number): (BillboardGui, Frame, TextLabel)
+	local billboard = Instance.new("BillboardGui")
+	billboard.Name = "HealthBar"
+	billboard.Size = UDim2.fromOffset(96, 40)
+	billboard.StudsOffsetWorldSpace = Vector3.new(0, 2.9, 0)
+	-- Sin AlwaysOnTop: las barras no deben verse a través de los muros.
+	billboard.AlwaysOnTop = false
+	billboard.MaxDistance = 60
+	billboard.Parent = core
+
+	local label = Instance.new("TextLabel")
+	label.Name = "Amount"
+	label.Size = UDim2.new(1, 0, 0, 16)
+	label.BackgroundTransparency = 1
+	label.Font = Enum.Font.GothamBold
+	label.Text = `{health}/{health}`
+	label.TextColor3 = Color3.new(1, 1, 1)
+	label.TextStrokeTransparency = 0.25
+	label.TextScaled = true
+	label.Parent = billboard
+
+	local back = Instance.new("Frame")
+	back.Name = "Back"
+	back.AnchorPoint = Vector2.new(0.5, 1)
+	back.Position = UDim2.fromScale(0.5, 1)
+	back.Size = UDim2.new(0.86, 0, 0, 9)
+	back.BackgroundColor3 = Color3.fromRGB(24, 26, 34)
+	back.BackgroundTransparency = 0.15
+	back.BorderSizePixel = 0
+	back.Parent = billboard
+
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(1, 0)
+	corner.Parent = back
+
+	local fill = Instance.new("Frame")
+	fill.Name = "Fill"
+	fill.Size = UDim2.fromScale(1, 1)
+	fill.BackgroundColor3 = Color3.fromRGB(120, 220, 130)
+	fill.BorderSizePixel = 0
+	fill.Parent = back
+
+	local fillCorner = Instance.new("UICorner")
+	fillCorner.CornerRadius = UDim.new(1, 0)
+	fillCorner.Parent = fill
+
+	return billboard, fill, label
+end
+
+local function updateOreBar(state: OreState)
+	local ratio = if state.maxHealth > 0 then state.health / state.maxHealth else 0
+	state.fill.Size = UDim2.fromScale(math.clamp(ratio, 0, 1), 1)
+	state.fill.BackgroundColor3 = Color3.fromRGB(230, 120, 90):Lerp(Color3.fromRGB(120, 220, 130), ratio)
+	state.label.Text = `{state.health}/{state.maxHealth}`
+end
+
+local function setOreHidden(state: OreState, hidden: boolean)
+	for _, child in state.model:GetChildren() do
+		if child:IsA("BasePart") then
+			child.Transparency = if hidden then 1 else if child.Name == "Core" then 0 else 0.15
+		end
+	end
+	state.billboard.Enabled = not hidden
+	for _, detector in state.detectors do
+		detector.MaxActivationDistance = if hidden then 0 else Config.Mining.MaxDistance
+	end
+end
+
+local function breakOre(state: OreState, player: Player)
+	local pickaxe = EconomyService.pickaxeFor(player)
+	if not pickaxe then
+		return
+	end
+
+	local previous = lastSwing[player]
+	local now = os.clock()
+	if previous and now - previous < pickaxe.Cooldown * 0.85 then
+		return
+	end
+	lastSwing[player] = now
+
+	local canMine, reason = EconomyService.canMine(player, state.zoneIndex)
+	if not canMine then
+		if reason then
+			EconomyService.notify(player, reason)
+		end
+		return
+	end
+
+	state.health = math.max(state.health - pickaxe.Damage, 0)
+	updateOreBar(state)
+
+	FxService.burst(state.core.Position, state.color, 8)
+	FxService.playSound(state.core.Position, Config.Fx.Sounds.Mine, 0.25)
+
+	if state.health > 0 or not state.active then
+		return
+	end
+
+	if not EconomyService.addOre(player, state.zoneIndex, 1) then
+		state.health = 1
+		updateOreBar(state)
+		return
+	end
+
+	state.active = false
+	setOreHidden(state, true)
+	FxService.burst(state.core.Position, state.color, 20)
+	FxService.playSound(state.core.Position, Config.Fx.Sounds.Sell, 0.25)
+
+	task.delay(Config.Economy.OreRespawnSeconds, function()
+		if not state.model.Parent then
+			return
+		end
+		state.health = state.maxHealth
+		state.active = true
+		updateOreBar(state)
+		setOreHidden(state, false)
+	end)
+end
+
 local function createOre(parent: Instance, zoneIndex: number, oreIndex: number, position: Vector3)
 	local zone = Config.Zones[zoneIndex]
 	if not zone then
@@ -498,42 +636,36 @@ local function createOre(parent: Instance, zoneIndex: number, oreIndex: number, 
 		shard.Transparency = 0.15
 	end
 
-	local prompt = createPrompt(core, "Minar", `{zone.Name} (+${zone.OreValue})`, 0.35)
-	local active = true
+	local billboard, fill, label = createOreBar(core, zone.Health)
+	local state: OreState = {
+		model = model,
+		core = core,
+		color = color,
+		zoneIndex = zoneIndex,
+		health = zone.Health,
+		maxHealth = zone.Health,
+		active = true,
+		detectors = {},
+		fill = fill,
+		label = label,
+		billboard = billboard,
+	}
+	ores[zoneIndex * 1000 + oreIndex] = state
+	updateOreBar(state)
 
-	prompt.Triggered:Connect(function(player: Player)
-		if not active then
-			return
+	-- Un ClickDetector por pieza: se puede golpear el núcleo o cualquier cristal.
+	for _, child in model:GetChildren() do
+		if child:IsA("BasePart") then
+			local detector = Instance.new("ClickDetector")
+			detector.Name = "MineClick"
+			detector.MaxActivationDistance = Config.Mining.MaxDistance
+			detector.Parent = child
+			detector.MouseClick:Connect(function(player: Player)
+				breakOre(state, player)
+			end)
+			table.insert(state.detectors, detector)
 		end
-		if not EconomyService.addOre(player, zoneIndex, 1) then
-			return
-		end
-
-		FxService.burst(core.Position, color, 12)
-		FxService.playSound(core.Position, Config.Fx.Sounds.Mine, 0.35)
-
-		active = false
-		prompt.Enabled = false
-		for _, child in model:GetChildren() do
-			if child:IsA("BasePart") then
-				child.Transparency = 1
-			end
-		end
-
-		task.delay(Config.Economy.OreRespawnSeconds, function()
-			if not model.Parent then
-				return
-			end
-			active = true
-			prompt.Enabled = true
-			for _, child in model:GetChildren() do
-				if child:IsA("BasePart") then
-					local target = if child.Name == "Core" then 0 else 0.15
-					TweenService:Create(child, TweenInfo.new(0.3), { Transparency = target }):Play()
-				end
-			end
-		end)
-	end)
+	end
 end
 
 local function createGate(parent: Instance, zoneIndex: number)
@@ -868,6 +1000,14 @@ local function buildBaseCamp(parent: Instance, centerZ: number)
 			end,
 		},
 		{
+			Label = "PICOS",
+			Color = Color3.fromRGB(60, 200, 190),
+			ActionText = "Abrir tienda de picos",
+			OnTriggered = function(player)
+				EconomyService.openPickaxes(player)
+			end,
+		},
+		{
 			Label = "MASCOTAS",
 			Color = Color3.fromRGB(225, 110, 190),
 			ActionText = "Abrir mascotas",
@@ -926,7 +1066,8 @@ local function buildBaseCamp(parent: Instance, centerZ: number)
 	}
 
 	for index, def in kiosks do
-		local z = centerZ + 34 - (index - 1) * 12
+		local spacing = if #kiosks > 1 then math.min(12, 84 / (#kiosks - 1)) else 0
+		local z = centerZ + 34 - (index - 1) * spacing
 		createKiosk(
 			parent,
 			Vector3.new(60, FLOOR_TOP, z),
@@ -1104,6 +1245,7 @@ local function setupLighting()
 end
 
 local function buildWorld(): Folder
+	table.clear(ores)
 	local existing = Workspace:FindFirstChild("GameWorld")
 	if existing then
 		existing:Destroy()
@@ -1168,6 +1310,9 @@ end
 
 function WorldService.start()
 	buildWorld()
+	Players.PlayerRemoving:Connect(function(player: Player)
+		lastSwing[player] = nil
+	end)
 	local oreCount = 20 * ZONE_COUNT
 	log:info(`Mundo lineal listo: {ZONE_COUNT} zonas ocultas en fila y {oreCount} minerales`)
 end
