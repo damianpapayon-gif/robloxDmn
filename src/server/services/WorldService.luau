@@ -32,7 +32,10 @@ local WALL_THICKNESS = 16
 local WALL_WIDTH = 168
 local GATE_WIDTH = 14
 local GATE_HEIGHT = 16
-local FIRST_WALL_Z = 70
+-- El campamento de tiendas es una celda más, detrás de la Cantera (zona 1).
+-- La Cantera sigue centrada en z=0 y el campamento queda en z=+CELL_DEPTH.
+local SHOP_CENTER_Z = CELL_DEPTH
+local FIRST_WALL_Z = SHOP_CENTER_Z + CELL_DEPTH / 2
 
 type Theme = {
 	Accent: Color3,
@@ -94,6 +97,16 @@ local THEMES: { Theme } = {
 	},
 }
 
+-- Tema del campamento de tiendas: piedra cálida, distinto de las zonas mineras.
+local SHOP_THEME: Theme = {
+	Accent = Color3.fromRGB(240, 195, 110),
+	Floor = Color3.fromRGB(88, 82, 76),
+	FloorMaterial = Enum.Material.Cobblestone,
+	Wall = Color3.fromRGB(104, 96, 86),
+	WallMaterial = Enum.Material.Rock,
+	OreMaterial = Enum.Material.Rock,
+}
+
 local function zoneCenterZ(zoneIndex: number): number
 	return -(zoneIndex - 1) * CELL_DEPTH
 end
@@ -103,7 +116,7 @@ local function zoneArrival(zoneIndex: number): Vector3
 	return Vector3.new(0, 3, zoneCenterZ(zoneIndex) + CELL_DEPTH / 2 - 14)
 end
 
-local SPAWN_POSITION = Vector3.new(0, 3, zoneCenterZ(1) + 45)
+local SPAWN_POSITION = Vector3.new(0, 3, SHOP_CENTER_Z + 45)
 local LAST_WALL_Z = zoneCenterZ(ZONE_COUNT) - CELL_DEPTH / 2
 
 local function createPart(
@@ -674,7 +687,7 @@ local function createGate(parent: Instance, zoneIndex: number)
 		return
 	end
 
-	local previousTheme = THEMES[zoneIndex - 1] or THEMES[1]
+	local previousTheme = if zoneIndex == 1 then SHOP_THEME else THEMES[zoneIndex - 1] or THEMES[1]
 	local nextTheme = THEMES[zoneIndex] or THEMES[1]
 	local boundary = zoneCenterZ(zoneIndex) + CELL_DEPTH / 2
 	local sideWidth = (WALL_WIDTH - GATE_WIDTH) / 2
@@ -978,7 +991,72 @@ local function createRebirthMonument(parent: Instance, centerZ: number)
 	end)
 end
 
-local function buildBaseCamp(parent: Instance, centerZ: number)
+local function buildShopPlatform(parent: Instance, centerZ: number)
+	createPartAt(
+		parent,
+		"ShopBase",
+		Vector3.new(ZONE_WIDTH + 12, 0.5, ZONE_DEPTH + 8),
+		Vector3.new(0, 0.1, centerZ),
+		Color3.fromRGB(54, 56, 64),
+		Enum.Material.Ground
+	)
+	createPartAt(
+		parent,
+		"ShopFloor",
+		Vector3.new(ZONE_WIDTH, FLOOR_TOP, ZONE_DEPTH),
+		Vector3.new(0, FLOOR_TOP / 2, centerZ),
+		SHOP_THEME.Floor,
+		SHOP_THEME.FloorMaterial
+	)
+	createPartAt(
+		parent,
+		"ShopPath",
+		Vector3.new(12, 0.12, ZONE_DEPTH),
+		Vector3.new(0, 0.66, centerZ),
+		Color3.fromRGB(126, 120, 110),
+		Enum.Material.Cobblestone
+	)
+	for side = -1, 1, 2 do
+		local edge = createPartAt(
+			parent,
+			"ShopPathEdge",
+			Vector3.new(0.4, 0.14, ZONE_DEPTH - 6),
+			Vector3.new(side * 6.6, 0.66, centerZ),
+			SHOP_THEME.Accent,
+			Enum.Material.Neon
+		)
+		edge.CanCollide = false
+
+		createPartAt(
+			parent,
+			"ShopSideWall",
+			Vector3.new(SIDE_WALL_THICKNESS, SIDE_WALL_HEIGHT, CELL_DEPTH),
+			Vector3.new(side * ZONE_WIDTH / 2, SIDE_WALL_HEIGHT / 2, centerZ),
+			SHOP_THEME.Wall,
+			SHOP_THEME.WallMaterial
+		)
+	end
+
+	local signPosition = Vector3.new(-24, 4, centerZ + 58)
+	createPartAt(
+		parent,
+		"ShopSignPost",
+		Vector3.new(0.5, 4, 0.5),
+		Vector3.new(signPosition.X, 2, signPosition.Z),
+		Color3.fromRGB(48, 50, 60),
+		Enum.Material.Metal
+	)
+	local shopSign = createPartAt(
+		parent,
+		"ShopSign",
+		Vector3.new(20, 2.5, 0.4),
+		signPosition,
+		Color3.fromRGB(24, 26, 34),
+		Enum.Material.SmoothPlastic
+	)
+	shopSign.CanCollide = false
+	createLabel(shopSign, "CAMPAMENTO · TIENDAS Y SERVICIOS", 0)
+
 	local spawn = Instance.new("SpawnLocation")
 	spawn.Name = "Spawn"
 	spawn.Size = Vector3.new(10, 1, 10)
@@ -989,6 +1067,18 @@ local function buildBaseCamp(parent: Instance, centerZ: number)
 	spawn.Material = Enum.Material.SmoothPlastic
 	spawn.TopSurface = Enum.SurfaceType.Smooth
 	spawn.Parent = parent
+
+	createServicePad(
+		parent,
+		Vector3.new(48, 0, centerZ + 52),
+		Color3.fromRGB(46, 160, 86),
+		"VENDER",
+		"Vender",
+		0,
+		function(player)
+			EconomyService.sell(player)
+		end
+	)
 
 	local kiosks: { KioskDef } = {
 		{
@@ -1080,6 +1170,18 @@ local function buildBaseCamp(parent: Instance, centerZ: number)
 	end
 
 	createRebirthMonument(parent, centerZ)
+
+	createLamp(parent, Vector3.new(-11, FLOOR_TOP, centerZ + 22))
+	createLamp(parent, Vector3.new(11, FLOOR_TOP, centerZ - 22))
+	createTree(parent, Vector3.new(-58, 0, centerZ + 18), 1.0, Color3.fromRGB(78, 148, 80))
+	createTree(parent, Vector3.new(-58, 0, centerZ - 46), 0.9, Color3.fromRGB(70, 138, 74))
+	createRock(
+		parent,
+		Vector3.new(-62, 1.4, centerZ + 56),
+		Vector3.new(7, 2.8, 5),
+		Color3.fromRGB(116, 110, 98),
+		Enum.Material.Rock
+	)
 end
 
 local function buildZone(parent: Instance, zoneIndex: number)
@@ -1142,23 +1244,19 @@ local function buildZone(parent: Instance, zoneIndex: number)
 		end
 	)
 
-	if zoneIndex == 1 then
-		buildBaseCamp(parent, centerZ)
-	else
-		createServicePad(
-			parent,
-			Vector3.new(-48, 0, centerZ + 42),
-			Color3.fromRGB(120, 95, 210),
-			"BASE",
-			"Volver",
-			0,
-			function(player)
-				teleportPlayer(player, SPAWN_POSITION)
-				FxService.burst(SPAWN_POSITION, Color3.fromRGB(150, 120, 255), 20)
-				FxService.playSound(SPAWN_POSITION, Config.Fx.Sounds.Upgrade, 0.35)
-			end
-		)
-	end
+	createServicePad(
+		parent,
+		Vector3.new(-48, 0, centerZ + 42),
+		Color3.fromRGB(120, 95, 210),
+		"BASE",
+		"Volver",
+		0,
+		function(player)
+			teleportPlayer(player, SPAWN_POSITION)
+			FxService.burst(SPAWN_POSITION, Color3.fromRGB(150, 120, 255), 20)
+			FxService.playSound(SPAWN_POSITION, Config.Fx.Sounds.Upgrade, 0.35)
+		end
+	)
 
 	local oreIndex = 0
 	for side = -1, 1, 2 do
@@ -1282,6 +1380,9 @@ local function buildWorld(): Folder
 	)
 	entranceSign.CanCollide = false
 	createLabel(entranceSign, `{Config.Game.Name} · v{Config.Game.Version}`, 0)
+
+	buildShopPlatform(world, SHOP_CENTER_Z)
+	createGate(world, 1)
 
 	for zoneIndex = 1, ZONE_COUNT do
 		buildZone(world, zoneIndex)

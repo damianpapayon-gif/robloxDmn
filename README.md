@@ -32,11 +32,11 @@ Plugin de Studio: `%LOCALAPPDATA%\Roblox\Plugins\Rojo.rbxm`.
 3. En VS Code, ejecuta la tarea **Rojo: Serve (sync con Studio)** (`Ctrl+Shift+B` o
    *Terminal → Run Task*).
 4. En Studio: pestaña **Plugins** → **Rojo** → **Connect** (`localhost:34872`).
-5. Pulsa **Play** en Studio. Verás en la consola `[Server][Info] Iniciando Robloxdamian v0.14.0`.
+5. Pulsa **Play** en Studio. Verás en la consola `[Server][Info] Iniciando Robloxdamian v0.15.0`.
 
 A partir de ahí, cada archivo que guardes en `src/` se aplica al instante en Studio.
 
-## Prototipo jugable (v0.14.0)
+## Prototipo jugable (v0.15.0)
 
 Loop: **picar mineral → vender → comprar picos y mejoras → equipar mascotas → abrir
 huevos y fusionar → desbloquear zonas → renacer**.
@@ -48,15 +48,17 @@ huevos y fusionar → desbloquear zonas → renacer**.
   poderoso y caro que el anterior. Comprar un pico lo equipa al momento.
 - **Pad verde (VENDER)**: vende todo el mineral; cada zona paga su valor y se aplica
   el multiplicador de rebirth.
-- **Campamento base**: kiosco azul (TIENDA, también tecla **B** o botón), turquesa
-  (PICOS, **P**), rosa (MASCOTAS, **M**), amarillo (HUEVOS, **H**), dorado (LOGROS,
-  **L**), celeste (DIARIAS, **K**), violeta (SEMANAL, **Y**), naranja (RACHA, **R**) y
-  rojo (EVENTO, **T**).
+- **Campamento de tiendas**: es una plataforma propia antes de la Cantera, con el spawn,
+  el monumento de rebirth, un pad de venta y todos los kioscos: tienda (azul, **B**),
+  picos (turquesa, **P**), mascotas (rosa, **M**), huevos (amarillo, **H**), logros
+  (dorado, **L**), diarias (celeste, **K**), semanal (violeta, **Y**), racha (naranja,
+  **R**) y evento (rojo, **T**).
 - **Monumento del campamento (RENACER)**: reinicia cash y mochila a cambio de +0.5x de
   venta permanente. Las zonas desbloqueadas, las mascotas y los picos se conservan.
-- **Compuertas**: al fondo de cada zona hay una compuerta que oculta la siguiente.
-  Si está bloqueada, se compra con cash; al avanzar te deja justo al otro lado.
-- **Pad BASE** en las zonas 2-6: vuelve al campamento sin recorrer todo el mapa.
+- **Compuertas**: el campamento y cada zona tienen una compuerta al fondo que oculta la
+  siguiente. Si está bloqueada, se compra con cash; al avanzar te deja justo al otro lado.
+- **Pad BASE** en todas las zonas (1-6): vuelve al campamento sin recorrer todo el mapa.
+  Cada zona tiene además su **pad VENDER** para vaciar la mochila sin retroceder.
 - HUD con cash, mineral/capacidad, nivel, rebirth, mascota, pico, racha, evento, semanal y avisos.
 - **Efectos**: chispas al picar/vender/mejorar, "+cash" flotante, sonidos y aviso de
   rebirth (se puede apagar en `Config.Fx`).
@@ -69,18 +71,21 @@ huevos y fusionar → desbloquear zonas → renacer**.
 ### Mundo visual
 
 El mundo se genera por código en `WorldService.luau`, sin depender de un mapa hecho en
-Studio. Las seis zonas están alineadas en línea recta y separadas por muros de cañón:
-desde la zona 1 no se ve la zona 2, y así con todas. La única forma de avanzar es la
-compuerta del fondo de cada zona.
+Studio. Hay **siete celdas alineadas en línea recta**: primero el campamento de tiendas y
+después las seis zonas mineras. Todas están separadas por muros de cañón: desde el
+campamento no se ve la Cantera, desde la Cantera no se ve la Cueva, y así con todas. La
+única forma de avanzar es la compuerta del fondo de cada celda.
 
-- Empiezas en el **campamento base** (zona 1), con el spawn, el monumento de rebirth,
-  el pad de venta y la fila de kioscos de servicios.
+- Empiezas en el **campamento de tiendas**, una plataforma de servicios con el spawn, el
+  monumento de rebirth, el pad de venta y la fila de kioscos. No contiene minerales.
+- Al cruzar su compuerta llegas a la **Cantera (zona 1)**, que ya es solo minería: 20
+  minerales y los pads de VENDER/BASE. Las zonas 2-6 siguen el mismo patrón.
 - Cada zona tiene **20 minerales** repartidos en dos racimos laterales, dejando libre el
   camino central que lleva a la siguiente compuerta.
-- La compuerta tiene un **muro alto, un arco de neón y una barrera opaca**: la zona
+- La compuerta tiene un **muro alto, un arco de neón y una barrera opaca**: la celda
   siguiente queda tapada hasta que avanzas. Si no está desbloqueada, muestra su coste.
-- Las zonas 2-6 incluyen un **pad BASE** para volver al campamento y un **pad VENDER**
-  para vaciar la mochila sin tener que retroceder.
+- Todas las zonas (1-6) incluyen un **pad BASE** para volver al campamento y un **pad
+  VENDER** para vaciar la mochila sin tener que retroceder.
 
 | Zona | Tema visual | Mineral | Vida del bloque |
 | --- | --- | --- | --- |
