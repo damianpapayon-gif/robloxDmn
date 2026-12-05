@@ -1517,7 +1517,7 @@ local function createLoosePickaxe(parent: Instance, position: Vector3, yaw: numb
 		parent,
 		"LoosePickaxeHandle",
 		Vector3.new(0.22 * s, 0.22 * s, 3.4 * s),
-		base * CFrame.new(0, 0.26 * s, 0) * layout,
+		base * CFrame.new(0, 0.14 * s, 0) * layout,
 		WOOD,
 		Enum.Material.Wood
 	)
@@ -1526,7 +1526,7 @@ local function createLoosePickaxe(parent: Instance, position: Vector3, yaw: numb
 		parent,
 		"LoosePickaxeGrip",
 		Vector3.new(0.3 * s, 0.3 * s, 0.7 * s),
-		base * CFrame.new(0, 0.26 * s, 1.25 * s) * layout,
+		base * CFrame.new(0, 0.17 * s, 1.25 * s) * layout,
 		Color3.fromRGB(82, 56, 36),
 		Enum.Material.Fabric
 	).CanCollide =
@@ -1535,7 +1535,7 @@ local function createLoosePickaxe(parent: Instance, position: Vector3, yaw: numb
 		parent,
 		"LoosePickaxeCollar",
 		Vector3.new(0.38 * s, 0.38 * s, 0.34 * s),
-		base * CFrame.new(0, 0.3 * s, -1.15 * s) * layout,
+		base * CFrame.new(0, 0.2 * s, -1.15 * s) * layout,
 		IRON,
 		Enum.Material.Metal
 	).CanCollide =
@@ -1545,7 +1545,7 @@ local function createLoosePickaxe(parent: Instance, position: Vector3, yaw: numb
 		parent,
 		"LoosePickaxeHead",
 		Vector3.new(1.9 * s, 0.3 * s, 0.34 * s),
-		base * CFrame.new(0, 0.34 * s, -1.55 * s) * layout,
+		base * CFrame.new(0, 0.17 * s, -1.55 * s) * layout,
 		headColor,
 		Enum.Material.CorrodedMetal
 	).CanCollide =
@@ -1555,7 +1555,7 @@ local function createLoosePickaxe(parent: Instance, position: Vector3, yaw: numb
 			parent,
 			"LoosePickaxeTip",
 			Vector3.new(0.44 * s, 0.3 * s, 0.34 * s),
-			base * CFrame.new(side * 1.0 * s, 0.34 * s, -1.55 * s) * layout * CFrame.Angles(0, 0, math.rad(-side * 26)),
+			base * CFrame.new(side * 1.0 * s, 0.17 * s, -1.55 * s) * layout * CFrame.Angles(0, 0, math.rad(-side * 26)),
 			headColor:Lerp(Color3.fromRGB(90, 62, 44), 0.35),
 			Enum.Material.CorrodedMetal
 		).CanCollide =
@@ -1573,7 +1573,7 @@ local function createPlankPile(parent: Instance, position: Vector3, scale: numbe
 			"PlankPile",
 			Vector3.new(3.8 * s, 0.16 * s, 0.72 * s),
 			base
-				* CFrame.new((index % 2) * 0.12 * s, index * 0.18 * s, (index - 3) * 0.05 * s)
+				* CFrame.new((index % 2) * 0.12 * s, (index - 0.5) * 0.18 * s, (index - 3) * 0.05 * s)
 				* CFrame.Angles(0, math.rad((index % 3) * 3 - 3), 0),
 			if index % 2 == 0 then WOOD else WOOD_LIGHT,
 			Enum.Material.WoodPlanks
