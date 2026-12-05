@@ -4451,7 +4451,7 @@ local function buildShopPlatform(parent: Instance, centerZ: number)
 	-- Grafitis en las cuatro esquinas laterales y en la pared del fondo.
 	createGraffiti(
 		parent,
-		Vector3.new(-(SIDE_WALL_INNER_X - 0.15), 6.4, centerZ - 86),
+		Vector3.new(-(SIDE_WALL_INNER_X - 0.15), 6.4, centerZ - 96),
 		Vector3.new(1, 0, 0),
 		10,
 		4,
@@ -4460,7 +4460,7 @@ local function buildShopPlatform(parent: Instance, centerZ: number)
 	)
 	createGraffiti(
 		parent,
-		Vector3.new(SIDE_WALL_INNER_X - 0.15, 6.4, centerZ - 86),
+		Vector3.new(SIDE_WALL_INNER_X - 0.15, 6.4, centerZ - 96),
 		Vector3.new(-1, 0, 0),
 		10,
 		4,
@@ -4469,7 +4469,7 @@ local function buildShopPlatform(parent: Instance, centerZ: number)
 	)
 	createGraffiti(
 		parent,
-		Vector3.new(-(SIDE_WALL_INNER_X - 0.15), 6.4, centerZ + 86),
+		Vector3.new(-(SIDE_WALL_INNER_X - 0.15), 6.4, centerZ + 94),
 		Vector3.new(1, 0, 0),
 		10,
 		4,
@@ -4478,7 +4478,7 @@ local function buildShopPlatform(parent: Instance, centerZ: number)
 	)
 	createGraffiti(
 		parent,
-		Vector3.new(SIDE_WALL_INNER_X - 0.15, 6.4, centerZ + 86),
+		Vector3.new(SIDE_WALL_INNER_X - 0.15, 6.4, centerZ + 94),
 		Vector3.new(-1, 0, 0),
 		10,
 		4,
@@ -4497,22 +4497,20 @@ local function buildShopPlatform(parent: Instance, centerZ: number)
 		)
 	end
 
-	-- Estandartes verticales sobre el zócalo de madera.
-	for index, def in
+	-- Estandartes verticales sobre el zócalo de madera, entre contrafuerte y contrafuerte.
+	for _, def in
 		{
-			{ Z = -70, Color = Color3.fromRGB(186, 72, 62), Text = "PICOS" },
-			{ Z = -30, Color = Color3.fromRGB(64, 132, 184), Text = "MINERAL" },
-			{ Z = 30, Color = Color3.fromRGB(92, 152, 88), Text = "MASCOTAS" },
-			{ Z = 70, Color = Color3.fromRGB(190, 148, 60), Text = "MERCADO" },
+			{ Side = -1, Z = -54, Color = Color3.fromRGB(186, 72, 62), Text = "PICOS" },
+			{ Side = 1, Z = 0, Color = Color3.fromRGB(64, 132, 184), Text = "MINERAL" },
+			{ Side = -1, Z = 54, Color = Color3.fromRGB(92, 152, 88), Text = "MASCOTAS" },
 		}
 	do
-		local side = if index % 2 == 0 then 1 else -1
 		createBanner(
 			parent,
-			Vector3.new(side * (SIDE_WALL_INNER_X - 0.25), 10, centerZ + def.Z),
-			Vector3.new(-side, 0, 0),
+			Vector3.new(def.Side * (SIDE_WALL_INNER_X - 0.25), 12.4, centerZ + def.Z),
+			Vector3.new(-def.Side, 0, 0),
 			4.2,
-			7.5,
+			5.6,
 			def.Color,
 			def.Text
 		)
