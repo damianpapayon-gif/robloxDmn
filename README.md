@@ -32,11 +32,11 @@ Plugin de Studio: `%LOCALAPPDATA%\Roblox\Plugins\Rojo.rbxm`.
 3. En VS Code, ejecuta la tarea **Rojo: Serve (sync con Studio)** (`Ctrl+Shift+B` o
    *Terminal → Run Task*).
 4. En Studio: pestaña **Plugins** → **Rojo** → **Connect** (`localhost:34872`).
-5. Pulsa **Play** en Studio. Verás en la consola `[Server][Info] Iniciando Robloxdamian v0.19.0`.
+5. Pulsa **Play** en Studio. Verás en la consola `[Server][Info] Iniciando Robloxdamian v0.19.1`.
 
 A partir de ahí, cada archivo que guardes en `src/` se aplica al instante en Studio.
 
-## Prototipo jugable (v0.19.0)
+## Prototipo jugable (v0.19.1)
 
 Loop: **picar mineral → vender → comprar picos y mejoras → equipar mascotas → abrir
 huevos y fusionar → desbloquear las 6 zonas → renacer al final del mapa**.

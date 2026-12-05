@@ -4030,7 +4030,7 @@ local function createCaveShell(parent: Instance, centerZ: number)
 	createPart(
 		parent,
 		"ShopBase",
-		Vector3.new(4, floorDiameter + 20, floorDiameter + 20),
+		Vector3.new(floorDiameter + 20, 4, floorDiameter + 20),
 		CFrame.new(0, -1.5, centerZ),
 		Color3.fromRGB(48, 46, 44),
 		Enum.Material.Ground
