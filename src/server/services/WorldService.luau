@@ -32,6 +32,7 @@ local ZONE_DEPTH = 132
 local FLOOR_TOP = 0.6
 local SIDE_WALL_HEIGHT = 40
 local SIDE_WALL_THICKNESS = 8
+local SIDE_WALL_INNER_X = ZONE_WIDTH / 2 - SIDE_WALL_THICKNESS / 2
 local WALL_HEIGHT = 40
 local WALL_THICKNESS = 16
 local WALL_WIDTH = 168
@@ -468,13 +469,14 @@ local function createHangingLamp(parent: Instance, top: Vector3, drop: number, s
 	end
 
 	local shadeY = top.Y - drop
+	-- Anillos de chapa decrecientes: pantalla cónica abierta hacia abajo.
 	for index = 1, 3 do
-		local width = 0.9 + index * 0.62
+		local width = 2.6 - index * 0.55
 		local shade = createPart(
 			parent,
 			"HangingLampShade",
-			Vector3.new(width, 0.22, width),
-			CFrame.new(top.X, shadeY + index * 0.2, top.Z),
+			Vector3.new(0.22, width, width),
+			CFrame.new(top.X, shadeY + 0.04 + index * 0.2, top.Z),
 			shadeColor or IRON,
 			Enum.Material.Metal,
 			Enum.PartType.Cylinder
@@ -1034,21 +1036,72 @@ local function createStalactite(
 	color: Color3,
 	material: Enum.Material
 )
-	local segments = 4
-	local segmentHeight = height / segments
+	local segments = 7
+	local baseRadius = math.max(0.9, height * 0.22)
+	local segmentHeight = (height / segments) * 1.6
+	local y = position.Y
+	local driftX = 0
+	local driftZ = 0
 	for index = 1, segments do
-		local width = 2.8 * (1 - (index - 1) / segments * 0.72)
-		local part = createPartAt(
+		local t = (index - 1) / (segments - 1)
+		local radius = baseRadius * (1 - t * 0.88) + 0.08
+		driftX += math.sin(index * 2.3) * baseRadius * 0.1
+		driftZ += math.cos(index * 1.9) * baseRadius * 0.1
+		local centerY = y - segmentHeight / 2
+		-- Cilindros apilados y decrecientes: una estalactita cónica, no una bola.
+		local part = createPart(
 			parent,
 			"Stalactite",
-			Vector3.new(width, segmentHeight * 1.04, width),
-			position
-				+ Vector3.new(math.sin(index * 1.7) * 0.3, -segmentHeight * (index - 0.5), math.cos(index * 2.1) * 0.3),
+			Vector3.new(segmentHeight, radius * 2, radius * 2),
+			CFrame.new(position.X + driftX, centerY, position.Z + driftZ) * CFrame.Angles(0, 0, math.rad(90)),
+			color,
+			material,
+			Enum.PartType.Cylinder
+		)
+		part.CanCollide = false
+		y = centerY - segmentHeight / 2 + segmentHeight * 0.35
+	end
+
+	local tipX = position.X + driftX
+	local tipZ = position.Z + driftZ
+	local tipY = y + segmentHeight * 0.1
+	local tip = createPart(
+		parent,
+		"StalactiteTip",
+		Vector3.new(baseRadius * 0.55, baseRadius * 0.55, baseRadius * 0.55),
+		CFrame.new(tipX, tipY, tipZ),
+		color,
+		material,
+		Enum.PartType.Ball
+	)
+	tip.CanCollide = false
+
+	-- Goterones que cuelgan de la punta: la roca está húmeda y gotea.
+	for index = 1, 3 do
+		local dripLength = 0.45 + index * 0.5 + height * 0.04
+		local dripX = tipX + math.sin(index * 2.7) * baseRadius * 0.3
+		local dripZ = tipZ + math.cos(index * 2.7) * baseRadius * 0.3
+		local dripRadius = 0.2 - index * 0.035
+		local drip = createPart(
+			parent,
+			"StalactiteDrip",
+			Vector3.new(dripLength, dripRadius * 2, dripRadius * 2),
+			CFrame.new(dripX, tipY - dripLength / 2, dripZ) * CFrame.Angles(0, 0, math.rad(90)),
+			color,
+			material,
+			Enum.PartType.Cylinder
+		)
+		drip.CanCollide = false
+		local bead = createPart(
+			parent,
+			"StalactiteBead",
+			Vector3.new(dripRadius * 2.1, dripRadius * 2.1, dripRadius * 2.1),
+			CFrame.new(dripX, tipY - dripLength, dripZ),
 			color,
 			material,
 			Enum.PartType.Ball
 		)
-		part.CanCollide = false
+		bead.CanCollide = false
 	end
 end
 
@@ -1440,38 +1493,396 @@ local function createGraffiti(
 	color: Color3
 )
 	local cframe = CFrame.lookAt(position, position + inward)
+	-- Mancha oscura de fondo para que la pintura se lea sobre la piedra.
 	local panel = createPart(
 		parent,
-		"Graffiti",
-		Vector3.new(width, height, 0.06),
+		"GraffitiPanel",
+		Vector3.new(width + 2.2, height + 1.8, 0.05),
 		cframe,
-		Color3.fromRGB(38, 34, 36),
-		Enum.Material.Fabric
+		Color3.fromRGB(34, 31, 33),
+		Enum.Material.Concrete
 	)
 	panel.CanCollide = false
-	createSurfaceSign(panel, text, Enum.NormalId.Front, color, nil, Enum.Font.Fantasy)
-	for index = 1, 3 do
+
+	local tag = createPart(
+		parent,
+		"GraffitiTag",
+		Vector3.new(width, height, 0.02),
+		cframe * CFrame.new(0, 0, -0.05) * CFrame.Angles(0, 0, math.rad(-2)),
+		Color3.fromRGB(24, 20, 24),
+		Enum.Material.Fabric
+	)
+	tag.CanCollide = false
+	createSurfaceSign(tag, text, Enum.NormalId.Front, color, nil, Enum.Font.Fantasy)
+
+	-- Segundo tag más pequeño, girado como pintado a mano.
+	local second = createPart(
+		parent,
+		"GraffitiTag",
+		Vector3.new(width * 0.54, height * 0.34, 0.02),
+		cframe * CFrame.new(width * 0.16, -height * 0.3, -0.08) * CFrame.Angles(0, 0, math.rad(5)),
+		Color3.fromRGB(24, 20, 26),
+		Enum.Material.Fabric
+	)
+	second.CanCollide = false
+	createSurfaceSign(second, "¡A PICAR!", Enum.NormalId.Front, CANVAS, nil, Enum.Font.Arcade)
+
+	for index = 1, 6 do
+		local dripLength = 0.5 + (index % 3) * 0.55 + height * 0.05
 		local drip = createPart(
 			parent,
 			"PaintDrip",
-			Vector3.new(0.16, 0.6 + index * 0.3, 0.06),
-			cframe * CFrame.new((index - 2) * width * 0.24, -height / 2 - (0.3 + index * 0.2), 0),
-			color,
+			Vector3.new(0.16 + (index % 3) * 0.05, dripLength, 0.03),
+			cframe * CFrame.new((index - 3.5) * width * 0.14, -height / 2 - dripLength / 2, -0.04),
+			if index % 2 == 0 then color else color:Lerp(CANVAS, 0.35),
 			Enum.Material.Fabric
 		)
 		drip.CanCollide = false
 	end
-	for index = 1, 2 do
+
+	for index = 1, 4 do
+		local angle = index * 1.9
 		local splat = createPart(
 			parent,
 			"PaintSplat",
-			Vector3.new(0.35, 0.35, 0.06),
-			cframe * CFrame.new((index == 1 and -1 or 1) * width * 0.42, height * 0.28, 0),
+			Vector3.new(0.3 + (index % 2) * 0.16, 0.3 + (index % 3) * 0.1, 0.03),
+			cframe * CFrame.new(math.cos(angle) * width * 0.48, -height * 0.34 + math.sin(angle) * height * 0.3, -0.04),
 			color,
 			Enum.Material.Fabric,
 			Enum.PartType.Ball
 		)
 		splat.CanCollide = false
+	end
+end
+
+--- Brasero de hierro con carbones encendidos para el camino del campamento.
+local function createBrazier(parent: Instance, position: Vector3, scale: number)
+	local s = scale
+	local base = createPart(
+		parent,
+		"BrazierBase",
+		Vector3.new(0.35 * s, 2.4 * s, 2.4 * s),
+		CFrame.new(position + Vector3.new(0, 0.18 * s, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+		STONE,
+		Enum.Material.Cobblestone,
+		Enum.PartType.Cylinder
+	)
+	base.CanCollide = false
+	for index = 1, 3 do
+		local angle = index * math.pi * 2 / 3
+		local leg = createPart(
+			parent,
+			"BrazierLeg",
+			Vector3.new(0.16 * s, 1.7 * s, 0.16 * s),
+			CFrame.new(position + Vector3.new(math.cos(angle) * 0.62 * s, 0.95 * s, math.sin(angle) * 0.62 * s))
+				* CFrame.Angles(0, 0, math.rad(-math.cos(angle) * 12)),
+			IRON,
+			Enum.Material.Metal
+		)
+		leg.CanCollide = false
+	end
+	local bowl = createPart(
+		parent,
+		"BrazierBowl",
+		Vector3.new(0.8 * s, 2.1 * s, 2.1 * s),
+		CFrame.new(position + Vector3.new(0, 1.82 * s, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+		IRON,
+		Enum.Material.Metal,
+		Enum.PartType.Cylinder
+	)
+	bowl.CanCollide = false
+	local coals = createPart(
+		parent,
+		"BrazierCoals",
+		Vector3.new(1.7 * s, 0.35 * s, 1.7 * s),
+		CFrame.new(position + Vector3.new(0, 2.22 * s, 0)),
+		Color3.fromRGB(255, 108, 40),
+		Enum.Material.Neon,
+		Enum.PartType.Ball
+	)
+	coals.CanCollide = false
+	addFire(coals, Color3.fromRGB(255, 118, 38), Color3.fromRGB(255, 214, 110), 4.5 * s)
+	addEmbers(coals, Color3.fromRGB(255, 152, 62), 8)
+	addLight(coals, Color3.fromRGB(255, 156, 76), 1.6, 24 * s)
+end
+
+--- Hoguera central: anillo de piedras, troncos, trípode y caldero colgado.
+local function createCampfire(parent: Instance, position: Vector3, scale: number)
+	local s = scale
+	createPart(
+		parent,
+		"CampfireAsh",
+		Vector3.new(0.18, 9 * s, 9 * s),
+		CFrame.new(position + Vector3.new(0, 0.1, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+		Color3.fromRGB(44, 38, 34),
+		Enum.Material.Ground,
+		Enum.PartType.Cylinder
+	)
+	for index = 1, 10 do
+		local angle = index * math.pi * 2 / 10
+		createRock(
+			parent,
+			position + Vector3.new(math.cos(angle) * 4.4 * s, 0.4, math.sin(angle) * 4.4 * s),
+			Vector3.new(1.4 * s, 0.9 * s, 1.2 * s),
+			if index % 2 == 0 then Color3.fromRGB(96, 90, 82) else Color3.fromRGB(78, 72, 66),
+			Enum.Material.Rock
+		)
+	end
+	for index = 1, 4 do
+		local angle = index * math.pi / 2 + 0.3
+		local fireLog = createPart(
+			parent,
+			"CampfireLog",
+			Vector3.new(0.6 * s, 0.6 * s, 6.4 * s),
+			CFrame.new(position + Vector3.new(math.cos(angle) * 0.8 * s, 0.55, math.sin(angle) * 0.8 * s))
+				* CFrame.Angles(0, angle, math.rad(12)),
+			if index % 2 == 0 then WOOD_DARK else Color3.fromRGB(62, 42, 28),
+			Enum.Material.Wood
+		)
+		fireLog.CanCollide = false
+	end
+	local flame = createPart(
+		parent,
+		"CampfireFlame",
+		Vector3.new(1.8 * s, 2.4 * s, 1.8 * s),
+		CFrame.new(position + Vector3.new(0, 1.55 * s, 0)),
+		Color3.fromRGB(255, 120, 40),
+		Enum.Material.Neon,
+		Enum.PartType.Ball
+	)
+	flame.Transparency = 0.25
+	flame.CanCollide = false
+	addFire(flame, Color3.fromRGB(255, 110, 35), Color3.fromRGB(255, 220, 130), 8 * s)
+	addEmbers(flame, Color3.fromRGB(255, 158, 60), 16)
+	addSmoke(flame, Color3.fromRGB(72, 64, 58))
+	addLight(flame, Color3.fromRGB(255, 150, 70), 2.6, 40 * s)
+
+	-- Trípode de madera y caldero de hierro.
+	local apex = position + Vector3.new(0, 7.2 * s, 0)
+	for index = 1, 3 do
+		local angle = index * math.pi * 2 / 3
+		local foot = position + Vector3.new(math.cos(angle) * 4.1 * s, 0.15, math.sin(angle) * 4.1 * s)
+		local delta = apex - foot
+		createPart(
+			parent,
+			"CampfireTripod",
+			Vector3.new(0.24 * s, 0.24 * s, delta.Magnitude),
+			CFrame.lookAt(foot + delta / 2, apex),
+			WOOD_DARK,
+			Enum.Material.Wood
+		).CanCollide =
+			false
+	end
+	createChain(parent, apex, position + Vector3.new(0, 4.9 * s, 0))
+	local cauldron = createPart(
+		parent,
+		"CampfireCauldron",
+		Vector3.new(2.2 * s, 2.0 * s, 2.2 * s),
+		CFrame.new(position + Vector3.new(0, 4.4 * s, 0)),
+		IRON,
+		Enum.Material.Metal,
+		Enum.PartType.Ball
+	)
+	cauldron.CanCollide = false
+	createPart(
+		parent,
+		"CampfireCauldronRim",
+		Vector3.new(0.25 * s, 2.1 * s, 2.1 * s),
+		CFrame.new(position + Vector3.new(0, 5.2 * s, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+		IRON,
+		Enum.Material.Metal,
+		Enum.PartType.Cylinder
+	).CanCollide =
+		false
+end
+
+--- Banco de tablones con respaldo; se coloca alrededor de la hoguera.
+local function createBench(parent: Instance, position: Vector3, yaw: number, length: number)
+	local base = CFrame.new(position) * CFrame.Angles(0, math.rad(yaw), 0)
+	for index = -1, 1 do
+		createPart(
+			parent,
+			"BenchSeat",
+			Vector3.new(length, 0.26, 0.55),
+			base * CFrame.new(0, 1.15, index * 0.42),
+			WOOD_LIGHT,
+			Enum.Material.WoodPlanks
+		)
+	end
+	for side = -1, 1, 2 do
+		createPart(
+			parent,
+			"BenchLeg",
+			Vector3.new(0.34, 1.15, 1.3),
+			base * CFrame.new(side * (length / 2 - 0.7), 0.58, 0),
+			WOOD_DARK,
+			Enum.Material.Wood
+		)
+		createPart(
+			parent,
+			"BenchBackPost",
+			Vector3.new(0.26, 1.5, 0.26),
+			base * CFrame.new(side * (length / 2 - 0.7), 1.55, -0.55),
+			WOOD_DARK,
+			Enum.Material.Wood
+		)
+	end
+	createPart(
+		parent,
+		"BenchBackRest",
+		Vector3.new(length, 0.28, 0.3),
+		base * CFrame.new(0, 2.25, -0.55),
+		WOOD_LIGHT,
+		Enum.Material.WoodPlanks
+	)
+end
+
+--- Estandarte de tela colgado de una barra de hierro.
+local function createBanner(
+	parent: Instance,
+	position: Vector3,
+	inward: Vector3,
+	width: number,
+	height: number,
+	color: Color3,
+	text: string
+)
+	local cframe = CFrame.lookAt(position, position + inward)
+	createPart(
+		parent,
+		"BannerBar",
+		Vector3.new(width + 0.9, 0.18, 0.18),
+		cframe * CFrame.new(0, height / 2 + 0.25, 0.06),
+		IRON,
+		Enum.Material.Metal
+	)
+	local cloth = createPart(parent, "Banner", Vector3.new(width, height, 0.07), cframe, color, Enum.Material.Fabric)
+	cloth.CanCollide = false
+	createSurfaceSign(cloth, text, Enum.NormalId.Front, CANVAS, nil, Enum.Font.Garamond)
+	for side = -1, 1, 2 do
+		createPart(
+			parent,
+			"BannerTail",
+			Vector3.new(width * 0.32, height * 0.16, 0.07),
+			cframe
+				* CFrame.new(side * width * 0.34, -height / 2 - height * 0.08, 0)
+				* CFrame.Angles(0, 0, math.rad(side * 18)),
+			color,
+			Enum.Material.Fabric
+		).CanCollide =
+			false
+	end
+end
+
+--- Tablón de anuncios con notas y tejadillo.
+local function createNoticeBoard(parent: Instance, position: Vector3, yaw: number)
+	local base = CFrame.new(position) * CFrame.Angles(0, math.rad(yaw), 0)
+	for side = -1, 1, 2 do
+		createPart(
+			parent,
+			"NoticePost",
+			Vector3.new(0.3, 6.2, 0.3),
+			base * CFrame.new(side * 2.4, 3.1, 0.35),
+			WOOD_DARK,
+			Enum.Material.Wood
+		)
+	end
+	local board = createPart(
+		parent,
+		"NoticeBoard",
+		Vector3.new(6.2, 3.4, 0.22),
+		base * CFrame.new(0, 4.9, 0.1),
+		WOOD,
+		Enum.Material.WoodPlanks
+	)
+	board.CanCollide = false
+	createSurfaceSign(
+		board,
+		"TABLÓN DE ANUNCIOS",
+		Enum.NormalId.Front,
+		Color3.fromRGB(250, 236, 200),
+		Color3.fromRGB(62, 44, 30),
+		Enum.Font.Fantasy
+	)
+	for index = 1, 3 do
+		createPart(
+			parent,
+			"NoticeNote",
+			Vector3.new(1.1, 1.3, 0.04),
+			base
+				* CFrame.new(-1.7 + (index - 1) * 1.7, 4.35 + (index % 2) * 0.7, -0.06)
+				* CFrame.Angles(0, 0, math.rad((index % 3) * 5 - 5)),
+			if index % 2 == 0 then Color3.fromRGB(240, 222, 176) else Color3.fromRGB(226, 208, 168),
+			Enum.Material.Fabric
+		).CanCollide =
+			false
+	end
+	createPart(
+		parent,
+		"NoticeRoof",
+		Vector3.new(7, 0.22, 1.4),
+		base * CFrame.new(0, 6.8, 0.45) * CFrame.Angles(math.rad(-12), 0, 0),
+		WOOD_DARK,
+		Enum.Material.WoodPlanks
+	)
+end
+
+--- Arco de madera con cartel a dos caras, marca la entrada del mercado.
+local function createMarketArch(parent: Instance, z: number, title: string)
+	for side = -1, 1, 2 do
+		createRock(
+			parent,
+			Vector3.new(side * 16, 1.1, z),
+			Vector3.new(3.2, 1.6, 3.2),
+			Color3.fromRGB(92, 86, 78),
+			Enum.Material.Rock
+		)
+		createPartAt(
+			parent,
+			"ArchPost",
+			Vector3.new(1.0, 18.5, 1.0),
+			Vector3.new(side * 16, FLOOR_TOP + 9.25, z),
+			WOOD_DARK,
+			Enum.Material.Wood
+		)
+		createPartAt(
+			parent,
+			"ArchBrace",
+			Vector3.new(0.7, 3.4, 0.7),
+			Vector3.new(side * 14.2, FLOOR_TOP + 16.1, z),
+			WOOD,
+			Enum.Material.Wood
+		)
+	end
+	createPartAt(
+		parent,
+		"ArchBeam",
+		Vector3.new(36, 1.3, 1.3),
+		Vector3.new(0, FLOOR_TOP + 18.4, z),
+		WOOD_DARK,
+		Enum.Material.WoodPlanks
+	)
+	local sign = createPartAt(
+		parent,
+		"ArchSign",
+		Vector3.new(22, 3.2, 0.45),
+		Vector3.new(0, FLOOR_TOP + 15.6, z),
+		WOOD,
+		Enum.Material.WoodPlanks
+	)
+	sign.CFrame = sign.CFrame * CFrame.Angles(0, math.rad(180), 0)
+	createSurfaceSign(sign, title, Enum.NormalId.Front, CANVAS, nil, Enum.Font.Garamond)
+	createSurfaceSign(sign, title, Enum.NormalId.Back, CANVAS, nil, Enum.Font.Garamond)
+	for side = -1, 1, 2 do
+		createPartAt(
+			parent,
+			"ArchChain",
+			Vector3.new(0.1, 1.6, 0.1),
+			Vector3.new(side * 9.5, FLOOR_TOP + 17.4, z),
+			IRON,
+			Enum.Material.Metal
+		).CanCollide =
+			false
 	end
 end
 
@@ -3437,7 +3848,7 @@ local function decorateZone(parent: Instance, zoneIndex: number, centerZ: number
 			local pedestal = createPart(
 				parent,
 				"OrbPedestal",
-				Vector3.new(3.8, 2.2, 3.8),
+				Vector3.new(2.2, 3.4, 3.4),
 				CFrame.new(at(def.X, FLOOR_TOP + 1.1, def.Z)),
 				Color3.fromRGB(72, 84, 112),
 				Enum.Material.Marble,
@@ -3717,21 +4128,31 @@ local function buildShopPlatform(parent: Instance, centerZ: number)
 			SHOP_THEME.Wall,
 			SHOP_THEME.WallMaterial
 		)
+		-- Todo el revestimiento va pegado a la cara interior del muro (x = 66),
+		-- no dentro de la piedra.
 		createPartAt(
 			parent,
 			"ShopWallBase",
-			Vector3.new(0.8, 2.4, SHOP_DEPTH),
-			Vector3.new(side * (ZONE_WIDTH / 2 - 0.5), FLOOR_TOP + 1.2, centerZ),
+			Vector3.new(0.9, 2.4, SHOP_DEPTH),
+			Vector3.new(side * (SIDE_WALL_INNER_X - 0.45), FLOOR_TOP + 1.2, centerZ),
 			WOOD_DARK,
 			Enum.Material.WoodPlanks
 		)
 		createPartAt(
 			parent,
 			"ShopWallBeam",
-			Vector3.new(0.45, 0.6, SHOP_DEPTH),
-			Vector3.new(side * (ZONE_WIDTH / 2 - 0.4), 15.5, centerZ),
+			Vector3.new(0.5, 0.6, SHOP_DEPTH),
+			Vector3.new(side * (SIDE_WALL_INNER_X - 0.25), 15.5, centerZ),
 			WOOD,
 			Enum.Material.Wood
+		)
+		createPartAt(
+			parent,
+			"ShopWallRail",
+			Vector3.new(0.35, 0.3, SHOP_DEPTH),
+			Vector3.new(side * (SIDE_WALL_INNER_X - 0.18), 9.2, centerZ),
+			BRASS,
+			Enum.Material.Metal
 		)
 
 		-- Contrafuertes de piedra y postes de madera para romper el muro continuo.
@@ -3739,7 +4160,7 @@ local function buildShopPlatform(parent: Instance, centerZ: number)
 			local z = -halfDepth + 25 + (index - 1) * ((SHOP_DEPTH - 50) / 3)
 			createRock(
 				parent,
-				Vector3.new(side * (ZONE_WIDTH / 2 - 1.5), 3.2, centerZ + z),
+				Vector3.new(side * (SIDE_WALL_INNER_X - 1.6), 2.6, centerZ + z),
 				Vector3.new(4.5, 5.5, 5),
 				Color3.fromRGB(96, 88, 78),
 				Enum.Material.Rock
@@ -3747,8 +4168,31 @@ local function buildShopPlatform(parent: Instance, centerZ: number)
 			createPartAt(
 				parent,
 				"ShopWallPost",
-				Vector3.new(0.65, 17, 0.65),
-				Vector3.new(side * (ZONE_WIDTH / 2 - 1.2), FLOOR_TOP + 8.5, centerZ + z + 6),
+				Vector3.new(0.7, 16, 0.7),
+				Vector3.new(side * (SIDE_WALL_INNER_X - 0.35), FLOOR_TOP + 8, centerZ + z + 6),
+				WOOD,
+				Enum.Material.Wood
+			)
+		end
+	end
+
+	-- Vigas de madera bajo el techo, de pared a pared.
+	for index = 1, 6 do
+		local z = -halfDepth + 22 + (index - 1) * ((SHOP_DEPTH - 44) / 5)
+		createPartAt(
+			parent,
+			"ShopCeilingBeam",
+			Vector3.new(ZONE_WIDTH - 4, 0.8, 0.8),
+			Vector3.new(0, WALL_HEIGHT - 0.4, centerZ + z),
+			WOOD_DARK,
+			Enum.Material.WoodPlanks
+		)
+		for side = -1, 1, 2 do
+			createPartAt(
+				parent,
+				"ShopCeilingBracket",
+				Vector3.new(0.5, 1.6, 0.5),
+				Vector3.new(side * (ZONE_WIDTH / 2 - 3), WALL_HEIGHT - 0.8, centerZ + z),
 				WOOD,
 				Enum.Material.Wood
 			)
@@ -3965,8 +4409,8 @@ local function buildShopPlatform(parent: Instance, centerZ: number)
 		local zOffset = -60 + (index - 1) * 60
 		createStringLights(
 			parent,
-			Vector3.new(-66.2, 23, centerZ + zOffset),
-			Vector3.new(66.2, 23, centerZ + zOffset),
+			Vector3.new(-SIDE_WALL_INNER_X + 0.1, 23, centerZ + zOffset),
+			Vector3.new(SIDE_WALL_INNER_X - 0.1, 23, centerZ + zOffset),
 			4.5,
 			13,
 			Color3.fromRGB(255, 196, 112)
@@ -3985,7 +4429,7 @@ local function buildShopPlatform(parent: Instance, centerZ: number)
 	)
 	createPoster(
 		parent,
-		Vector3.new(-ZONE_WIDTH / 2 + 0.4, 12, centerZ + 78),
+		Vector3.new(-(SIDE_WALL_INNER_X - 0.15), 12, centerZ + 78),
 		Vector3.new(1, 0, 0),
 		9,
 		5,
@@ -3995,7 +4439,7 @@ local function buildShopPlatform(parent: Instance, centerZ: number)
 	)
 	createPoster(
 		parent,
-		Vector3.new(ZONE_WIDTH / 2 - 0.4, 12, centerZ + 78),
+		Vector3.new(SIDE_WALL_INNER_X - 0.15, 12, centerZ + 78),
 		Vector3.new(-1, 0, 0),
 		9,
 		5,
@@ -4003,29 +4447,120 @@ local function buildShopPlatform(parent: Instance, centerZ: number)
 		Color3.fromRGB(120, 230, 180),
 		Color3.fromRGB(58, 50, 46)
 	)
+
+	-- Grafitis en las cuatro esquinas laterales y en la pared del fondo.
 	createGraffiti(
 		parent,
-		Vector3.new(-ZONE_WIDTH / 2 + 0.4, 5.5, centerZ - 88),
+		Vector3.new(-(SIDE_WALL_INNER_X - 0.15), 6.4, centerZ - 86),
 		Vector3.new(1, 0, 0),
 		10,
-		3.6,
+		4,
 		"PICO O NADA",
 		Color3.fromRGB(220, 90, 80)
 	)
 	createGraffiti(
 		parent,
-		Vector3.new(ZONE_WIDTH / 2 - 0.4, 5.5, centerZ - 88),
+		Vector3.new(SIDE_WALL_INNER_X - 0.15, 6.4, centerZ - 86),
 		Vector3.new(-1, 0, 0),
 		10,
-		3.6,
+		4,
 		"NO ROMPAS EL MURO",
 		Color3.fromRGB(120, 180, 240)
 	)
+	createGraffiti(
+		parent,
+		Vector3.new(-(SIDE_WALL_INNER_X - 0.15), 6.4, centerZ + 86),
+		Vector3.new(1, 0, 0),
+		10,
+		4,
+		"ORO O BARRO",
+		Color3.fromRGB(250, 196, 70)
+	)
+	createGraffiti(
+		parent,
+		Vector3.new(SIDE_WALL_INNER_X - 0.15, 6.4, centerZ + 86),
+		Vector3.new(-1, 0, 0),
+		10,
+		4,
+		"MINA 24",
+		Color3.fromRGB(140, 220, 120)
+	)
+	for side = -1, 1, 2 do
+		createGraffiti(
+			parent,
+			Vector3.new(side * 38, 7, FIRST_WALL_Z - WALL_THICKNESS / 2 - 0.15),
+			Vector3.new(0, 0, -1),
+			11,
+			4,
+			if side < 0 then "TURNO DE NOCHE" else "PAGA LA RONDA",
+			if side < 0 then Color3.fromRGB(190, 120, 240) else Color3.fromRGB(235, 120, 90)
+		)
+	end
+
+	-- Estandartes verticales sobre el zócalo de madera.
+	for index, def in
+		{
+			{ Z = -70, Color = Color3.fromRGB(186, 72, 62), Text = "PICOS" },
+			{ Z = -30, Color = Color3.fromRGB(64, 132, 184), Text = "MINERAL" },
+			{ Z = 30, Color = Color3.fromRGB(92, 152, 88), Text = "MASCOTAS" },
+			{ Z = 70, Color = Color3.fromRGB(190, 148, 60), Text = "MERCADO" },
+		}
+	do
+		local side = if index % 2 == 0 then 1 else -1
+		createBanner(
+			parent,
+			Vector3.new(side * (SIDE_WALL_INNER_X - 0.25), 10, centerZ + def.Z),
+			Vector3.new(-side, 0, 0),
+			4.2,
+			7.5,
+			def.Color,
+			def.Text
+		)
+	end
+
+	-- Arco de bienvenida y hoguera: la referencia visual al aparecer.
+	createMarketArch(parent, centerZ + 72, "MERCADO DEL CAMPAMENTO")
+	createCampfire(parent, Vector3.new(0, FLOOR_TOP, centerZ + 52), 1)
+	for index = 1, 3 do
+		local angle = index * math.pi * 2 / 3 + math.rad(20)
+		createBench(
+			parent,
+			Vector3.new(math.cos(angle) * 8.4, FLOOR_TOP, centerZ + 52 + math.sin(angle) * 8.4),
+			math.deg(-math.pi / 2 - angle),
+			4.6
+		)
+	end
+
+	-- Braseros a los lados del camino, separados de los caminitos de los puestos.
+	for _, zOffset in { 0, -48 } do
+		for side = -1, 1, 2 do
+			createBrazier(parent, Vector3.new(side * 9.5, FLOOR_TOP, centerZ + zOffset), 0.9)
+		end
+	end
+
+	createNoticeBoard(parent, Vector3.new(-24, FLOOR_TOP, centerZ + 76), 180)
 
 	createLamp(parent, Vector3.new(-10, FLOOR_TOP, centerZ + 36))
 	createLamp(parent, Vector3.new(10, FLOOR_TOP, centerZ - 36))
 	createLamp(parent, Vector3.new(-10, FLOOR_TOP, centerZ - 92))
 	createLamp(parent, Vector3.new(10, FLOOR_TOP, centerZ + 92))
+
+	-- Pilas de suministros junto a la puerta de la Cantera y al fondo.
+	for _, pile in
+		{
+			{ X = -30, Z = -96 },
+			{ X = 30, Z = -96 },
+			{ X = -32, Z = 92 },
+			{ X = 32, Z = 92 },
+		}
+	do
+		local z = centerZ + pile.Z
+		local side = if pile.X < 0 then -1 else 1
+		createCrate(parent, Vector3.new(pile.X, FLOOR_TOP, z), 1.5, WOOD_LIGHT)
+		createCrate(parent, Vector3.new(pile.X + side * 1.9, FLOOR_TOP, z + 0.6), 1.1, WOOD)
+		createSack(parent, Vector3.new(pile.X - side * 1.7, FLOOR_TOP, z + 1.6), 0.75, Color3.fromRGB(178, 154, 112))
+		createBarrel(parent, Vector3.new(pile.X + side * 3.4, FLOOR_TOP, z - 1.4), 0.85, WOOD_DARK)
+	end
 
 	-- Árboles en maceteros de madera en las cuatro esquinas.
 	for _, corner in

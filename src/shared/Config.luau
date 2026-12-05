@@ -172,7 +172,7 @@ export type Config = {
 local Config: Config = {
 	Game = {
 		Name = "Robloxdamian",
-		Version = "0.18.0",
+		Version = "0.18.1",
 	},
 	Logging = {
 		MinLevel = "Info",

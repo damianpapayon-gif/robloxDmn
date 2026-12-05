@@ -32,11 +32,11 @@ Plugin de Studio: `%LOCALAPPDATA%\Roblox\Plugins\Rojo.rbxm`.
 3. En VS Code, ejecuta la tarea **Rojo: Serve (sync con Studio)** (`Ctrl+Shift+B` o
    *Terminal → Run Task*).
 4. En Studio: pestaña **Plugins** → **Rojo** → **Connect** (`localhost:34872`).
-5. Pulsa **Play** en Studio. Verás en la consola `[Server][Info] Iniciando Robloxdamian v0.18.0`.
+5. Pulsa **Play** en Studio. Verás en la consola `[Server][Info] Iniciando Robloxdamian v0.18.1`.
 
 A partir de ahí, cada archivo que guardes en `src/` se aplica al instante en Studio.
 
-## Prototipo jugable (v0.18.0)
+## Prototipo jugable (v0.18.1)
 
 Loop: **picar mineral → vender → comprar picos y mejoras → equipar mascotas → abrir
 huevos y fusionar → desbloquear las 6 zonas → renacer al final del mapa**.
@@ -56,8 +56,11 @@ huevos y fusionar → desbloquear las 6 zonas → renacer al final del mapa**.
   hierro con cámara de cristal; la **tiendita verde** vende mineral con báscula y caja;
   logros tiene vitrina de trofeos; diarias y semanales usan tablones de corcho; racha, un
   hogar con llama; evento, un banderín y una piñata; y atajos, un portal entre pilares.
-  El recinto tiene focos colgantes de metal, guirnaldas de luz cálida, pósters y grafitis
-  en las esquinas, y árboles en maceteros.
+  El recinto tiene un arco de madera de entrada, una hoguera central con trípode y caldero,
+  bancos de tablones, braseros, tablón de anuncios, vigas de techo, focos colgantes de metal
+  con pantalla cónica, guirnaldas de luz cálida, pósters, estandartes y **grafitis con
+  chorretones en las cuatro esquinas y en la pared del fondo**, además de árboles en
+  maceteros.
 - **Monumento de rebirth al final del mapa**: está en la zona 6 (Estelar), al fondo del
   camino. Exige tener **todas las zonas desbloqueadas** y el cash de rebirth. Reinicia
   cash y mochila a cambio de +0.5x de venta permanente; zonas, mascotas y picos se
@@ -90,8 +93,10 @@ de atajos sirve para volver rápido a zonas que ya desbloqueaste.
 
 - Empiezas en el **campamento de tiendas**, una plaza de servicios más larga, con el spawn
   y once puestos artesanales separados varios studs entre sí, unidos al camino central por
-  caminitos de piedra. No contiene minerales ni el monumento de rebirth. El techo se cierra
-  con vigas, focos metálicos y guirnaldas; las paredes llevan carteles y grafitis.
+  caminitos de piedra. Al aparecer te recibe un **arco de madera**, una hoguera con caldero
+  y bancos, y braseros a los lados del camino. No contiene minerales ni el monumento de
+  rebirth. El techo se cierra con vigas, focos metálicos de pantalla cónica y guirnaldas;
+  las paredes llevan carteles, estandartes y grafitis con chorretones.
 - Al cruzar su compuerta **caminando** llegas a la **Cantera (zona 1)**, que ya es solo
   minería: 20 minerales y los pads de VENDER/BASE. Las zonas 2-6 siguen el mismo patrón.
   La **zona 6 (Estelar)** guarda el monumento de rebirth al final del camino.
