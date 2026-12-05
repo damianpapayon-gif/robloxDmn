@@ -32,11 +32,11 @@ Plugin de Studio: `%LOCALAPPDATA%\Roblox\Plugins\Rojo.rbxm`.
 3. En VS Code, ejecuta la tarea **Rojo: Serve (sync con Studio)** (`Ctrl+Shift+B` o
    *Terminal → Run Task*).
 4. En Studio: pestaña **Plugins** → **Rojo** → **Connect** (`localhost:34872`).
-5. Pulsa **Play** en Studio. Verás en la consola `[Server][Info] Iniciando Robloxdamian v0.17.0`.
+5. Pulsa **Play** en Studio. Verás en la consola `[Server][Info] Iniciando Robloxdamian v0.18.0`.
 
 A partir de ahí, cada archivo que guardes en `src/` se aplica al instante en Studio.
 
-## Prototipo jugable (v0.17.0)
+## Prototipo jugable (v0.18.0)
 
 Loop: **picar mineral → vender → comprar picos y mejoras → equipar mascotas → abrir
 huevos y fusionar → desbloquear las 6 zonas → renacer al final del mapa**.
@@ -48,13 +48,16 @@ huevos y fusionar → desbloquear las 6 zonas → renacer al final del mapa**.
   poderoso y caro que el anterior. Comprar un pico lo equipa al momento.
 - **Pad verde (VENDER)**: vende todo el mineral; cada zona paga su valor y se aplica
   el multiplicador de rebirth.
-- **Campamento de tiendas**: es una plataforma propia antes de la Cantera, con el spawn
-  y puestos temáticos esparcidos por todo el recinto, cada uno con su caminito de piedra
-  desde el camino central. La tienda general tiene toldo y cajas; la de picos, un expositor;
-  la de mascotas, caseta y pelota; **FUSIÓN** es una máquina de fusión para huevos; la
-  **tiendita verde** vende mineral; logros tiene vitrina de trofeos; diarias y semanales
-  usan tablones de misiones; racha, un tótem con llama; evento, un banderín; y atajos, un
-  portal. Todos llevan cartel 3D sobre el mostrador.
+- **Campamento de tiendas**: es una plaza alargada antes de la Cantera, con el spawn y
+  once puestos artesanales bien separados a ambos lados del camino central, cada uno con su
+  caminito de piedra. Usan madera, lona, hierro, latón y piedra en vez de plástico: la
+  tienda general tiene estanterías y tarros; la de picos, tres picos de colores, piedras,
+  yunque y timbre; la de mascotas, caseta, cama y juguetes; **FUSIÓN** es una máquina de
+  hierro con cámara de cristal; la **tiendita verde** vende mineral con báscula y caja;
+  logros tiene vitrina de trofeos; diarias y semanales usan tablones de corcho; racha, un
+  hogar con llama; evento, un banderín y una piñata; y atajos, un portal entre pilares.
+  El recinto tiene focos colgantes de metal, guirnaldas de luz cálida, pósters y grafitis
+  en las esquinas, y árboles en maceteros.
 - **Monumento de rebirth al final del mapa**: está en la zona 6 (Estelar), al fondo del
   camino. Exige tener **todas las zonas desbloqueadas** y el cash de rebirth. Reinicia
   cash y mochila a cambio de +0.5x de venta permanente; zonas, mascotas y picos se
@@ -85,9 +88,10 @@ campamento no se ve la Cantera, desde la Cantera no se ve la Cueva, y así con t
 forma normal de avanzar es cruzar caminando la compuerta del fondo de cada celda; el menú
 de atajos sirve para volver rápido a zonas que ya desbloqueaste.
 
-- Empiezas en el **campamento de tiendas**, una plataforma de servicios con el spawn y
-  once puestos temáticos repartidos en zigzag por ambos lados, unidos al camino central
-  por caminitos de piedra. No contiene minerales ni el monumento de rebirth.
+- Empiezas en el **campamento de tiendas**, una plaza de servicios más larga, con el spawn
+  y once puestos artesanales separados varios studs entre sí, unidos al camino central por
+  caminitos de piedra. No contiene minerales ni el monumento de rebirth. El techo se cierra
+  con vigas, focos metálicos y guirnaldas; las paredes llevan carteles y grafitis.
 - Al cruzar su compuerta **caminando** llegas a la **Cantera (zona 1)**, que ya es solo
   minería: 20 minerales y los pads de VENDER/BASE. Las zonas 2-6 siguen el mismo patrón.
   La **zona 6 (Estelar)** guarda el monumento de rebirth al final del camino.
@@ -107,15 +111,15 @@ de atajos sirve para volver rápido a zonas que ya desbloqueaste.
 
 | Zona | Tema visual | Mineral | Vida del bloque |
 | --- | --- | --- | --- |
-| Cantera | Pradera con árboles y rocas | 5 $ | 3 |
-| Cueva | Roca oscura y estalagmitas | 15 $ | 8 |
-| Volcán | Basalto, lava y humo | 40 $ | 20 |
-| Cristal | Hielo y cristales luminosos | 120 $ | 50 |
-| Abismo | Rocas flotantes y cristales violetas | 400 $ | 120 |
-| Estelar | Orbes flotantes y luz azul | 1.200 $ | 300 |
+| Cantera | Pradera con hierba, flores, mina vieja y vagoneta | 5 $ | 3 |
+| Cueva | Estalactitas, hongos luminosos, charcas y huesos | 15 $ | 8 |
+| Volcán | Charcas de lava elevadas, picos de magma y cascada | 40 $ | 20 |
+| Cristal | Laguna congelada, carámbanos, nieve y cristales | 120 $ | 50 |
+| Abismo | Rocas encadenadas, sima, puente roto y vacío | 400 $ | 120 |
+| Estelar | Orbes sobre pedestales, telescopio y mapas | 1.200 $ | 300 |
 
-Cada zona tiene suelo propio, paredes de cañón, techo, bordes de neón, carteles, farolas,
-decoración, partículas y luces. La iluminación global (atmósfera, bloom y corrección de
+Cada zona tiene suelo propio, paredes de cañón, techo, bordes metálicos, carteles, farolas,
+decoración temática, partículas y luces. La iluminación global (atmósfera, bloom y corrección de
 color) también se configura desde código. Los minerales son racimos de cristal que se
 recolocan en un punto válido cercano al reaparecer, con un fundido.
 
