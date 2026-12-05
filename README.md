@@ -46,7 +46,7 @@ huevos y fusionar → desbloquear las 6 zonas → renacer al final del mapa**.
   picarlo. Reaparecen a los 6 s. El pico de madera tarda 3 golpes en la zona 1.
 - **Tienda de picos (kiosco turquesa o tecla P)**: 3 picos por zona, cada uno más
   poderoso y caro que el anterior. Comprar un pico lo equipa al momento.
-- **Pad verde (VENDER)**: vende todo el mineral; cada zona paga su valor y se aplica
+- **Pad verde (VENDER) en cada zona**: vende todo el mineral; cada zona paga su valor y se aplica
   el multiplicador de rebirth.
 - **Campamento-cueva**: es una caverna circular e irregular antes de la Cantera, más
   pequeña y recogida. El jugador aparece **sentado en uno de los cuatro troncos** que rodean
