@@ -32,11 +32,11 @@ Plugin de Studio: `%LOCALAPPDATA%\Roblox\Plugins\Rojo.rbxm`.
 3. En VS Code, ejecuta la tarea **Rojo: Serve (sync con Studio)** (`Ctrl+Shift+B` o
    *Terminal → Run Task*).
 4. En Studio: pestaña **Plugins** → **Rojo** → **Connect** (`localhost:34872`).
-5. Pulsa **Play** en Studio. Verás en la consola `[Server][Info] Iniciando Robloxdamian v0.18.1`.
+5. Pulsa **Play** en Studio. Verás en la consola `[Server][Info] Iniciando Robloxdamian v0.19.0`.
 
 A partir de ahí, cada archivo que guardes en `src/` se aplica al instante en Studio.
 
-## Prototipo jugable (v0.18.1)
+## Prototipo jugable (v0.19.0)
 
 Loop: **picar mineral → vender → comprar picos y mejoras → equipar mascotas → abrir
 huevos y fusionar → desbloquear las 6 zonas → renacer al final del mapa**.
@@ -48,19 +48,18 @@ huevos y fusionar → desbloquear las 6 zonas → renacer al final del mapa**.
   poderoso y caro que el anterior. Comprar un pico lo equipa al momento.
 - **Pad verde (VENDER)**: vende todo el mineral; cada zona paga su valor y se aplica
   el multiplicador de rebirth.
-- **Campamento de tiendas**: es una plaza alargada antes de la Cantera, con el spawn y
-  once puestos artesanales bien separados a ambos lados del camino central, cada uno con su
-  caminito de piedra. Usan madera, lona, hierro, latón y piedra en vez de plástico: la
-  tienda general tiene estanterías y tarros; la de picos, tres picos de colores, piedras,
-  yunque y timbre; la de mascotas, caseta, cama y juguetes; **FUSIÓN** es una máquina de
-  hierro con cámara de cristal; la **tiendita verde** vende mineral con báscula y caja;
+- **Campamento-cueva**: es una caverna circular e irregular antes de la Cantera, más
+  pequeña y recogida. El jugador aparece **sentado en uno de los cuatro troncos** que rodean
+  la hoguera central, sobre un círculo empedrado; de ahí salen diez caminos radiales, como
+  rayos de sol, hacia los diez puestos artesanales. Los muros y la cúpula son roca 3D con
+  estalactitas, no paredes pintadas, y la luz es un foco cálido central que deja los rincones
+  en penumbra. Cada puesto es un tenderete grande de madera, lona, hierro y latón, con
+  mostrador, tejado a dos aguas y su tendero detrás: la tienda general tiene estanterías y
+  tarros; la de picos, tres picos, piedras, yunque y timbre; la de mascotas, caseta, cama y
+  juguetes; **FUSIÓN** es una máquina de hierro con cámara de cristal, caldera y engranajes;
   logros tiene vitrina de trofeos; diarias y semanales usan tablones de corcho; racha, un
-  hogar con llama; evento, un banderín y una piñata; y atajos, un portal entre pilares.
-  El recinto tiene un arco de madera de entrada, una hoguera central con trípode y caldero,
-  bancos de tablones, braseros, tablón de anuncios, vigas de techo, focos colgantes de metal
-  con pantalla cónica, guirnaldas de luz cálida, pósters, estandartes y **grafitis con
-  chorretones en las cuatro esquinas y en la pared del fondo**, además de árboles en
-  maceteros.
+  hogar con llama; evento, una piñata; y atajos, un portal entre pilares. Sin carteles
+  flotantes, pósters, grafitis ni pads verdes en la cueva.
 - **Monumento de rebirth al final del mapa**: está en la zona 6 (Estelar), al fondo del
   camino. Exige tener **todas las zonas desbloqueadas** y el cash de rebirth. Reinicia
   cash y mochila a cambio de +0.5x de venta permanente; zonas, mascotas y picos se
@@ -91,23 +90,23 @@ campamento no se ve la Cantera, desde la Cantera no se ve la Cueva, y así con t
 forma normal de avanzar es cruzar caminando la compuerta del fondo de cada celda; el menú
 de atajos sirve para volver rápido a zonas que ya desbloqueaste.
 
-- Empiezas en el **campamento de tiendas**, una plaza de servicios más larga, con el spawn
-  y once puestos artesanales separados varios studs entre sí, unidos al camino central por
-  caminitos de piedra. Al aparecer te recibe un **arco de madera**, una hoguera con caldero
-  y bancos, y braseros a los lados del camino. No contiene minerales ni el monumento de
-  rebirth. El techo se cierra con vigas, focos metálicos de pantalla cónica y guirnaldas;
-  las paredes llevan carteles, estandartes y grafitis con chorretones.
+- Empiezas en el **campamento-cueva**, una caverna circular más pequeña que una plaza: al
+  aparecer te sientas en un tronco al azar junto a la hoguera. Alrededor hay diez puestos
+  artesanales unidos por caminos de piedra radiales. No contiene minerales ni el monumento
+  de rebirth. La bóveda de roca con estalactitas cierra el techo y la luz cálida central deja
+  las esquinas en penumbra.
 - Al cruzar su compuerta **caminando** llegas a la **Cantera (zona 1)**, que ya es solo
   minería: 20 minerales y los pads de VENDER/BASE. Las zonas 2-6 siguen el mismo patrón.
   La **zona 6 (Estelar)** guarda el monumento de rebirth al final del camino.
 - Cada zona tiene **20 minerales** colocados al azar lejos de paredes, del camino central
   y de los pads. Al romper uno, reaparece a los pocos segundos en otro punto cercano,
   también libre y sin bloquear el paso.
-- Todas las celdas tienen **techo**, así que el cielo no se ve desde dentro; la luz de
-  neón del techo, las farolas y la iluminación ambiental mantienen el interior visible.
+- Todas las celdas tienen **techo**, así que el cielo no se ve desde dentro; las farolas y
+  la iluminación ambiental mantienen el interior visible sin iluminar hasta los rincones.
 - La compuerta tiene un **muro alto, un arco de neón y una cortina opaca**: la celda
-  siguiente queda tapada hasta que la cruzas caminando. Si tu zona está bloqueada,
-  muestra su coste y te devuelve al pad.
+  siguiente queda tapada hasta que la cruzas caminando. La compuerta del campamento se
+  cruza directamente, **sin pad ni texto flotante**. Si tu zona está bloqueada, muestra su
+  coste en un cartel físico y te devuelve a la entrada.
 - El botón **ATAJOS [Z]** (o el pad violeta del campamento) permite viajar al campamento
   o a cualquier zona desbloqueada. Es el único teletransporte del mapa: el recorrido
   normal siempre se hace caminando.
