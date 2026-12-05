@@ -134,6 +134,50 @@ local SHOP_THEME: Theme = {
 	OreMaterial = Enum.Material.Rock,
 }
 
+type OrePalette = {
+	RockColors: { Color3 },
+	CrystalColors: { Color3 },
+	RockMaterial: Enum.Material,
+	CrackColor: Color3?,
+}
+
+-- Cada zona tiene su propia roca y sus cristales; nada de cubos de neón.
+local ORE_PALETTES: { OrePalette } = {
+	{
+		RockColors = { Color3.fromRGB(112, 110, 100), Color3.fromRGB(92, 92, 86), Color3.fromRGB(78, 84, 76) },
+		CrystalColors = { Color3.fromRGB(150, 205, 155), Color3.fromRGB(190, 220, 170), Color3.fromRGB(110, 165, 125) },
+		RockMaterial = Enum.Material.Slate,
+	},
+	{
+		RockColors = { Color3.fromRGB(92, 78, 68), Color3.fromRGB(76, 64, 56), Color3.fromRGB(110, 94, 80) },
+		CrystalColors = { Color3.fromRGB(200, 140, 80), Color3.fromRGB(235, 178, 110), Color3.fromRGB(150, 98, 58) },
+		RockMaterial = Enum.Material.Rock,
+	},
+	{
+		RockColors = { Color3.fromRGB(32, 30, 32), Color3.fromRGB(48, 44, 44), Color3.fromRGB(62, 54, 50) },
+		CrystalColors = { Color3.fromRGB(255, 92, 40), Color3.fromRGB(255, 150, 60), Color3.fromRGB(200, 50, 28) },
+		RockMaterial = Enum.Material.Basalt,
+		CrackColor = Color3.fromRGB(255, 118, 38),
+	},
+	{
+		RockColors = { Color3.fromRGB(150, 200, 220), Color3.fromRGB(120, 170, 200), Color3.fromRGB(190, 230, 240) },
+		CrystalColors = { Color3.fromRGB(130, 230, 255), Color3.fromRGB(190, 245, 255), Color3.fromRGB(90, 190, 240) },
+		RockMaterial = Enum.Material.Ice,
+	},
+	{
+		RockColors = { Color3.fromRGB(52, 40, 68), Color3.fromRGB(40, 32, 54), Color3.fromRGB(68, 52, 84) },
+		CrystalColors = { Color3.fromRGB(180, 110, 250), Color3.fromRGB(145, 85, 225), Color3.fromRGB(215, 150, 255) },
+		RockMaterial = Enum.Material.Slate,
+		CrackColor = Color3.fromRGB(160, 100, 240),
+	},
+	{
+		RockColors = { Color3.fromRGB(62, 72, 100), Color3.fromRGB(80, 92, 125), Color3.fromRGB(48, 55, 85) },
+		CrystalColors = { Color3.fromRGB(130, 180, 255), Color3.fromRGB(180, 220, 255), Color3.fromRGB(100, 150, 235) },
+		RockMaterial = Enum.Material.Granite,
+		CrackColor = Color3.fromRGB(120, 170, 255),
+	},
+}
+
 local function zoneCenterZ(zoneIndex: number): number
 	return -(zoneIndex - 1) * CELL_DEPTH
 end
@@ -307,21 +351,212 @@ local function createTree(parent: Instance, position: Vector3, scale: number, le
 	end
 end
 
+-- Cinco siluetas de piedra para que ningún peñasco sea el mismo cubo repetido.
+local rockVariantCounter = 0
+
 local function createRock(
 	parent: Instance,
 	position: Vector3,
 	size: Vector3,
 	color: Color3,
-	material: Enum.Material?
+	material: Enum.Material?,
+	variantOverride: number?
 ): Part
-	return createPart(
-		parent,
-		"Rock",
-		size,
-		CFrame.new(position) * CFrame.Angles(math.rad(18), math.rad(35), math.rad(12)),
-		color,
-		material or Enum.Material.Rock
-	)
+	rockVariantCounter += 1
+	local sx, sy, sz = size.X, size.Y, size.Z
+	local maxSize = math.max(sx, sy, sz)
+	local seed = math.abs(position.X) * 0.37 + math.abs(position.Y) * 0.73 + math.abs(position.Z) * 1.11
+	local variant = math.clamp(variantOverride or ((rockVariantCounter + math.floor(seed)) % 5) + 1, 1, 5)
+	local stoneMaterial = material or Enum.Material.Rock
+	local yaw = math.rad((seed * 17 + variant * 29) % 360)
+
+	local function shade(tone: Color3, amount: number): Color3
+		local target = if amount >= 0 then Color3.new(1, 1, 1) else Color3.new(0, 0, 0)
+		return tone:Lerp(target, math.min(0.18, math.abs(amount)))
+	end
+
+	local function boulder(
+		name: string,
+		offset: Vector3,
+		bsize: Vector3,
+		tone: Color3,
+		shape: Enum.PartType?,
+		rot: Vector3,
+		collide: boolean
+	): Part
+		local part = createPart(
+			parent,
+			name,
+			bsize,
+			CFrame.new(position + offset) * CFrame.Angles(math.rad(rot.X), yaw + math.rad(rot.Y), math.rad(rot.Z)),
+			tone,
+			stoneMaterial,
+			shape
+		)
+		part.CanCollide = collide
+		return part
+	end
+
+	if maxSize < 2.2 then
+		return boulder(
+			"Rock",
+			Vector3.zero,
+			Vector3.new(sx, sy, sz),
+			shade(color, 0.025 * variant),
+			if variant % 2 == 0 then Enum.PartType.Ball else nil,
+			Vector3.new(6 * variant, 0, 4 * variant),
+			true
+		)
+	end
+
+	local main: Part
+	if variant == 1 then
+		-- Domo: piedra redondeada con un hombro bajo.
+		main = boulder(
+			"Rock",
+			Vector3.zero,
+			Vector3.new(sx, sy * 0.95, sz),
+			shade(color, 0.02),
+			Enum.PartType.Ball,
+			Vector3.new(8, 0, 6),
+			true
+		)
+		boulder(
+			"RockChunk",
+			Vector3.new(sx * 0.42, sy * 0.02, sz * 0.18),
+			Vector3.new(sx * 0.58, sy * 0.62, sz * 0.55),
+			shade(color, -0.07),
+			Enum.PartType.Ball,
+			Vector3.new(21, 0, 0),
+			false
+		)
+		boulder(
+			"RockChunk",
+			Vector3.new(-sx * 0.36, -sy * 0.2, sz * 0.26),
+			Vector3.new(sx * 0.44, sy * 0.3, sz * 0.5),
+			shade(color, 0.08),
+			nil,
+			Vector3.new(4, 32, 9),
+			false
+		)
+	elseif variant == 2 then
+		-- Laja: bloque bajo con una losa inclinada encima.
+		main = boulder(
+			"Rock",
+			Vector3.zero,
+			Vector3.new(sx * 1.02, sy * 0.62, sz * 0.92),
+			shade(color, 0.04),
+			nil,
+			Vector3.new(5, 4, 3),
+			true
+		)
+		boulder(
+			"RockSlab",
+			Vector3.new(sx * 0.12, sy * 0.38, -sz * 0.08),
+			Vector3.new(sx * 0.74, sy * 0.5, sz * 0.68),
+			shade(color, -0.06),
+			nil,
+			Vector3.new(-7, 26, 5),
+			false
+		)
+		boulder(
+			"RockChunk",
+			Vector3.new(sx * 0.4, -sy * 0.18, sz * 0.3),
+			Vector3.new(sx * 0.36, sy * 0.4, sz * 0.4),
+			shade(color, 0.1),
+			Enum.PartType.Ball,
+			Vector3.zero,
+			false
+		)
+	elseif variant == 3 then
+		-- Partida: dos bloques gemelos con una grieta entre ellos.
+		main = boulder(
+			"Rock",
+			Vector3.new(-sx * 0.22, -sy * 0.05, -sz * 0.05),
+			Vector3.new(sx * 0.58, sy * 0.9, sz * 0.72),
+			shade(color, 0.03),
+			nil,
+			Vector3.new(4, -9, 6),
+			true
+		)
+		boulder(
+			"RockChunk",
+			Vector3.new(sx * 0.26, sy * 0.06, sz * 0.1),
+			Vector3.new(sx * 0.52, sy * 0.78, sz * 0.66),
+			shade(color, -0.07),
+			nil,
+			Vector3.new(-6, 18, -4),
+			true
+		)
+		boulder(
+			"RockChunk",
+			Vector3.new(sx * 0.05, -sy * 0.3, sz * 0.28),
+			Vector3.new(sx * 0.5, sy * 0.32, sz * 0.38),
+			shade(color, 0.1),
+			Enum.PartType.Ball,
+			Vector3.zero,
+			false
+		)
+	elseif variant == 4 then
+		-- Cresta: base ancha y una aguja inclinada.
+		main = boulder(
+			"Rock",
+			Vector3.new(0, -sy * 0.08, 0),
+			Vector3.new(sx * 0.92, sy * 0.76, sz * 0.86),
+			shade(color, 0.02),
+			Enum.PartType.Ball,
+			Vector3.new(6, 0, 8),
+			true
+		)
+		boulder(
+			"RockSpire",
+			Vector3.new(sx * 0.18, sy * 0.38, -sz * 0.18),
+			Vector3.new(sx * 0.38, sy * 1.05, sz * 0.42),
+			shade(color, -0.05),
+			nil,
+			Vector3.new(12, -7, 15),
+			false
+		)
+		boulder(
+			"RockChunk",
+			Vector3.new(-sx * 0.4, -sy * 0.2, sz * 0.2),
+			Vector3.new(sx * 0.36, sy * 0.28, sz * 0.4),
+			shade(color, 0.08),
+			nil,
+			Vector3.new(0, 30, 0),
+			false
+		)
+	else
+		-- Montón: tres piedras apoyadas, como un derrumbe pequeño.
+		main = boulder(
+			"Rock",
+			Vector3.new(-sx * 0.05, -sy * 0.12, 0),
+			Vector3.new(sx * 0.8, sy * 0.72, sz * 0.82),
+			shade(color, -0.02),
+			nil,
+			Vector3.new(3, 10, 2),
+			true
+		)
+		boulder(
+			"RockChunk",
+			Vector3.new(sx * 0.34, -sy * 0.3, sz * 0.12),
+			Vector3.new(sx * 0.6, sy * 0.5, sz * 0.55),
+			shade(color, 0.09),
+			Enum.PartType.Ball,
+			Vector3.zero,
+			false
+		)
+		boulder(
+			"RockChunk",
+			Vector3.new(-sx * 0.16, sy * 0.38, sz * 0.1),
+			Vector3.new(sx * 0.5, sy * 0.36, sz * 0.55),
+			shade(color, -0.06),
+			nil,
+			Vector3.new(-5, 21, 4),
+			false
+		)
+	end
+	return main
 end
 
 local function createCrystal(
@@ -332,17 +567,62 @@ local function createCrystal(
 	yaw: number,
 	tilt: number
 ): Part
+	local width = math.max(1.4, height * 0.24)
 	local crystal = createPart(
 		parent,
 		"Crystal",
-		Vector3.new(2.2, height, 2.2),
+		Vector3.new(width, height, width),
 		CFrame.new(position + Vector3.new(0, height / 2, 0)) * CFrame.Angles(math.rad(tilt), math.rad(yaw), 0),
 		color,
-		Enum.Material.Neon
+		Enum.Material.Glass,
+		Enum.PartType.Ball
 	)
-	crystal.Transparency = 0.1
+	crystal.Transparency = 0.18
 	crystal.CanCollide = false
-	addSparkles(crystal, color, 1.2)
+	addSparkles(crystal, color:Lerp(Color3.new(1, 1, 1), 0.45), 0.7)
+
+	for index = 1, 3 do
+		local angle = math.rad(yaw) + index * 2.05
+		local shardHeight = height * (0.3 + index * 0.06)
+		local shardWidth = width * (0.36 + (index % 2) * 0.12)
+		local shard = createPart(
+			parent,
+			"CrystalShard",
+			Vector3.new(shardWidth, shardHeight, shardWidth),
+			CFrame.new(
+				position + Vector3.new(math.cos(angle) * width * 0.9, shardHeight * 0.48, math.sin(angle) * width * 0.9)
+			) * CFrame.Angles(math.rad(tilt * 0.5), angle, math.rad((index % 2 * 2 - 1) * 10)),
+			color:Lerp(Color3.new(1, 1, 1), index * 0.08),
+			Enum.Material.Glass,
+			Enum.PartType.Ball
+		)
+		shard.Transparency = 0.22
+		shard.CanCollide = false
+	end
+
+	-- Base rocosa proporcional al tamaño del cristal, para que no flote.
+	local baseScale = math.clamp(height / 7, 0.8, 2.2)
+	createRock(
+		parent,
+		position + Vector3.new(-width * 0.9, 0.25 * baseScale, width * 0.45),
+		Vector3.new(2.4, 1.0, 2.0) * baseScale,
+		Color3.fromRGB(90, 84, 78),
+		Enum.Material.Rock
+	)
+	createRock(
+		parent,
+		position + Vector3.new(width * 0.8, 0.2 * baseScale, -width * 0.5),
+		Vector3.new(1.8, 0.75, 1.5) * baseScale,
+		Color3.fromRGB(84, 78, 72),
+		Enum.Material.Rock
+	)
+	createRock(
+		parent,
+		position + Vector3.new(width * 0.15, 0.15 * baseScale, width * 0.9),
+		Vector3.new(1.3, 0.6, 1.2) * baseScale,
+		Color3.fromRGB(76, 70, 66),
+		Enum.Material.Rock
+	)
 	return crystal
 end
 
@@ -757,54 +1037,605 @@ local function addFire(parent: BasePart, color: Color3, secondary: Color3, size:
 	fire.Parent = parent
 end
 
---- Caja de madera con flejes metálicos.
+--- Caja de madera con tablones, esquinas y flejes metálicos.
 local function createCrate(parent: Instance, position: Vector3, size: number, tone: Color3)
-	local crate = createPartAt(
-		parent,
+	local yaw = math.rad((math.floor(position.X * 7 + position.Z * 11) % 13) - 6)
+	local base = CFrame.new(position + Vector3.new(0, size / 2, 0)) * CFrame.Angles(0, yaw, 0)
+	local function cratePart(
+		name: string,
+		psize: Vector3,
+		localCF: CFrame,
+		color: Color3,
+		material: Enum.Material?,
+		shape: Enum.PartType?
+	): Part
+		local part = createPart(parent, name, psize, base * localCF, color, material, shape)
+		part.CanCollide = false
+		return part
+	end
+
+	local body = cratePart(
 		"Crate",
-		Vector3.new(size, size, size),
-		position + Vector3.new(0, size / 2, 0),
-		tone,
+		Vector3.new(size * 0.94, size * 0.94, size * 0.94),
+		CFrame.new(),
+		tone:Lerp(Color3.new(0, 0, 0), 0.18),
 		Enum.Material.WoodPlanks
 	)
-	for band = 1, 2 do
-		createPartAt(
-			parent,
-			"CrateBand",
-			Vector3.new(size + 0.06, 0.12, size + 0.06),
-			position + Vector3.new(0, size * (band * 0.32), 0),
-			WOOD_DARK,
-			Enum.Material.Metal
+	body.CanCollide = true
+
+	-- Tablones horizontales en las cuatro caras, con la veta cambiada.
+	for side = -1, 1, 2 do
+		for row = -1, 1, 2 do
+			local plankTone = tone:Lerp(if row < 0 then WOOD_DARK else WOOD_LIGHT, 0.16 + (row + 1) * 0.05)
+			cratePart(
+				"CratePlank",
+				Vector3.new(size * 0.88, size * 0.27, 0.08),
+				CFrame.new(0, row * size * 0.235, side * (size / 2 + 0.02)),
+				plankTone,
+				Enum.Material.WoodPlanks
+			)
+			cratePart(
+				"CratePlank",
+				Vector3.new(0.08, size * 0.27, size * 0.88),
+				CFrame.new(side * (size / 2 + 0.02), row * size * 0.235, 0),
+				plankTone:Lerp(WOOD, 0.08),
+				Enum.Material.WoodPlanks
+			)
+		end
+	end
+
+	-- Esquinas y remates metálicos.
+	for sx = -1, 1, 2 do
+		for sz = -1, 1, 2 do
+			cratePart(
+				"CratePost",
+				Vector3.new(0.13, size * 1.02, 0.13),
+				CFrame.new(sx * (size / 2 - 0.02), 0, sz * (size / 2 - 0.02)),
+				WOOD_DARK,
+				Enum.Material.Wood
+			)
+		end
+	end
+	for side = -1, 1, 2 do
+		for band = -1, 1, 2 do
+			cratePart(
+				"CrateBand",
+				Vector3.new(size * 1.02, 0.09, 0.09),
+				CFrame.new(0, band * size * 0.28, side * (size / 2 + 0.06)),
+				IRON,
+				Enum.Material.Metal
+			)
+		end
+	end
+
+	local lid = cratePart(
+		"CrateLid",
+		Vector3.new(size * 1.04, 0.1, size * 1.04),
+		CFrame.new(0, size / 2 + 0.02, 0),
+		WOOD_LIGHT,
+		Enum.Material.WoodPlanks
+	)
+	lid.CanCollide = false
+	for index = -1, 1, 2 do
+		cratePart(
+			"CrateLidPlank",
+			Vector3.new(size * 0.32, 0.07, size * 0.96),
+			CFrame.new(index * size * 0.31, size / 2 + 0.09, 0),
+			tone:Lerp(WOOD_LIGHT, 0.24 + index * 0.04),
+			Enum.Material.WoodPlanks
 		)
 	end
-	return crate
+
+	-- Marca de carga pintada a mano y algún clavo suelto.
+	local stencil = cratePart(
+		"CrateStencil",
+		Vector3.new(size * 0.5, size * 0.11, 0.05),
+		CFrame.new(0.05 * size, 0.08 * size, -size / 2 - 0.08) * CFrame.Angles(0, 0, math.rad(24)),
+		CANVAS:Lerp(tone, 0.35),
+		Enum.Material.Fabric
+	)
+	stencil.CanCollide = false
+	for sx = -1, 1, 2 do
+		for sz = -1, 1, 2 do
+			cratePart(
+				"CrateNail",
+				Vector3.new(0.09, 0.09, 0.09),
+				CFrame.new(sx * size * 0.36, size * 0.36, sz * (size / 2 + 0.07)),
+				BRASS,
+				Enum.Material.Metal,
+				Enum.PartType.Ball
+			)
+		end
+	end
+	return body
 end
 
+--- Caja metálica remachada: munición, herramientas o mineral.
+local function createMetalCrate(parent: Instance, position: Vector3, size: number, tone: Color3)
+	local yaw = math.rad((math.floor(position.X * 5 + position.Z * 9) % 11) - 5)
+	local base = CFrame.new(position + Vector3.new(0, size / 2, 0)) * CFrame.Angles(0, yaw, 0)
+	local function metalPart(
+		name: string,
+		psize: Vector3,
+		localCF: CFrame,
+		color: Color3,
+		material: Enum.Material?,
+		shape: Enum.PartType?
+	): Part
+		local part = createPart(parent, name, psize, base * localCF, color, material, shape)
+		part.CanCollide = false
+		return part
+	end
+
+	local body = metalPart(
+		"CrateMetal",
+		Vector3.new(size * 0.94, size * 0.94, size * 0.94),
+		CFrame.new(),
+		tone:Lerp(IRON, 0.28),
+		Enum.Material.CorrodedMetal
+	)
+	body.CanCollide = true
+
+	local lid = metalPart(
+		"CrateMetalLid",
+		Vector3.new(size * 1.02, 0.13, size * 1.02),
+		CFrame.new(0, size / 2 + 0.01, 0),
+		tone:Lerp(Color3.new(1, 1, 1), 0.08),
+		Enum.Material.Metal
+	)
+	lid.CanCollide = false
+	metalPart(
+		"CrateMetalLidRim",
+		Vector3.new(size * 1.08, 0.06, size * 0.16),
+		CFrame.new(0, size / 2 + 0.09, -size / 2 + 0.12),
+		IRON,
+		Enum.Material.Metal
+	)
+	metalPart(
+		"CrateMetalHinge",
+		Vector3.new(size * 0.24, 0.16, 0.09),
+		CFrame.new(0, size / 2 + 0.04, size / 2 + 0.08),
+		WOOD_DARK,
+		Enum.Material.Metal
+	)
+
+	for sx = -1, 1, 2 do
+		for sz = -1, 1, 2 do
+			metalPart(
+				"CrateMetalBracket",
+				Vector3.new(0.12, size * 1.01, 0.12),
+				CFrame.new(sx * (size / 2 - 0.01), 0, sz * (size / 2 - 0.01)),
+				tone:Lerp(Color3.new(0, 0, 0), 0.22),
+				Enum.Material.Metal
+			)
+		end
+	end
+
+	-- Remaches y asas laterales.
+	for index = 1, 4 do
+		local x = -size * 0.33 + (index - 1) * size * 0.22
+		for side = -1, 1, 2 do
+			metalPart(
+				"CrateMetalRivet",
+				Vector3.new(0.11, 0.11, 0.07),
+				CFrame.new(x, size * 0.2, side * (size / 2 + 0.05)),
+				BRASS,
+				Enum.Material.Metal,
+				Enum.PartType.Ball
+			)
+		end
+	end
+	for side = -1, 1, 2 do
+		metalPart(
+			"CrateMetalHandle",
+			Vector3.new(0.08, 0.5, 0.14),
+			CFrame.new(side * (size / 2 + 0.06), size * 0.06, 0),
+			IRON,
+			Enum.Material.Metal
+		)
+		for front = -1, 1, 2 do
+			metalPart(
+				"CrateMetalHandleMount",
+				Vector3.new(0.1, 0.1, 0.22),
+				CFrame.new(side * (size / 2 + 0.04), size * 0.2, front * size * 0.18),
+				IRON,
+				Enum.Material.Metal
+			)
+		end
+	end
+
+	-- Cierre frontal y franja de peligro pintada.
+	metalPart(
+		"CrateMetalLatch",
+		Vector3.new(0.28, 0.5, 0.08),
+		CFrame.new(0, 0.05, -size / 2 - 0.07),
+		BRASS,
+		Enum.Material.Metal
+	)
+	metalPart(
+		"CrateMetalLatchBar",
+		Vector3.new(0.52, 0.1, 0.1),
+		CFrame.new(0, 0.2, -size / 2 - 0.11),
+		IRON,
+		Enum.Material.Metal
+	)
+	local stripe = metalPart(
+		"CrateMetalStripe",
+		Vector3.new(size * 0.62, size * 0.13, 0.06),
+		CFrame.new(0, -size * 0.3, -size / 2 - 0.08) * CFrame.Angles(0, 0, math.rad(28)),
+		Color3.fromRGB(212, 172, 58),
+		Enum.Material.Metal
+	)
+	stripe.CanCollide = false
+	metalPart(
+		"CrateMetalStripeDark",
+		Vector3.new(size * 0.18, size * 0.14, 0.07),
+		CFrame.new(-size * 0.06, -size * 0.3, -size / 2 - 0.085) * CFrame.Angles(0, 0, math.rad(28)),
+		Color3.fromRGB(42, 40, 38),
+		Enum.Material.Metal
+	)
+	return body
+end
+
+--- Barril de madera con duelas, aros y tapa de tablones.
 local function createBarrel(parent: Instance, position: Vector3, scale: number, tone: Color3)
-	local height = 2.4 * scale
-	local diameter = 1.7 * scale
-	local barrel = createPart(
+	local yaw = math.rad((math.floor(position.X * 6 + position.Z * 13) % 19) - 9)
+	local base = CFrame.new(position) * CFrame.Angles(0, yaw, 0)
+	local height = 3.0 * scale
+	local diameter = 1.9 * scale
+	local radius = diameter / 2
+
+	local body = createPart(
 		parent,
-		"Barrel",
-		Vector3.new(height, diameter, diameter),
-		CFrame.new(position + Vector3.new(0, height / 2, 0)) * CFrame.Angles(0, 0, math.rad(90)),
-		tone,
+		"BarrelCore",
+		Vector3.new(height * 0.98, diameter * 0.9, diameter * 0.9),
+		base * CFrame.new(0, height / 2, 0) * CFrame.Angles(0, 0, math.rad(90)),
+		tone:Lerp(Color3.new(0, 0, 0), 0.24),
 		Enum.Material.WoodPlanks,
 		Enum.PartType.Cylinder
 	)
-	barrel.CanCollide = false
-	for band = 1, 2 do
-		local ring = createPart(
+	body.CanCollide = false
+
+	for index = 1, 10 do
+		local angle = index / 10 * math.pi * 2
+		local staveTone = tone:Lerp(if index % 2 == 0 then WOOD_LIGHT else WOOD_DARK, 0.12 + (index % 3) * 0.04)
+		local stave = createPart(
 			parent,
-			"BarrelRing",
-			Vector3.new(0.12 * scale, diameter + 0.08, diameter + 0.08),
-			CFrame.new(position + Vector3.new(0, height * band * 0.32, 0)) * CFrame.Angles(0, 0, math.rad(90)),
-			IRON,
+			"BarrelStave",
+			Vector3.new(0.18 * scale, height, 0.52 * scale),
+			base
+				* CFrame.new(math.cos(angle) * radius, height / 2, math.sin(angle) * radius)
+				* CFrame.Angles(0, -angle, 0),
+			staveTone,
+			Enum.Material.WoodPlanks
+		)
+		stave.CanCollide = false
+	end
+
+	for _, band in { 0.16, 0.5, 0.84 } do
+		local hoop = createPart(
+			parent,
+			"BarrelHoop",
+			Vector3.new(0.12 * scale, diameter + 0.1 * scale, diameter + 0.1 * scale),
+			base * CFrame.new(0, height * band, 0) * CFrame.Angles(0, 0, math.rad(90)),
+			IRON:Lerp(BRASS, 0.12),
 			Enum.Material.Metal,
 			Enum.PartType.Cylinder
 		)
-		ring.CanCollide = false
+		hoop.CanCollide = false
 	end
+
+	local lid = createPart(
+		parent,
+		"BarrelLid",
+		Vector3.new(0.14 * scale, diameter * 0.9, diameter * 0.9),
+		base * CFrame.new(0, height + 0.04 * scale, 0) * CFrame.Angles(0, 0, math.rad(90)),
+		tone:Lerp(WOOD_LIGHT, 0.3),
+		Enum.Material.WoodPlanks,
+		Enum.PartType.Cylinder
+	)
+	lid.CanCollide = false
+	for index = -1, 1, 2 do
+		local topPlank = createPart(
+			parent,
+			"BarrelTopPlank",
+			Vector3.new(diameter * 0.8, 0.07 * scale, 0.3 * scale),
+			base * CFrame.new(0, height + 0.1 * scale, index * diameter * 0.27),
+			tone:Lerp(WOOD_LIGHT, 0.22),
+			Enum.Material.Wood
+		)
+		topPlank.CanCollide = false
+	end
+	local bung = createPart(
+		parent,
+		"BarrelBung",
+		Vector3.new(0.22 * scale, 0.22 * scale, 0.22 * scale),
+		base * CFrame.new(0, height + 0.16 * scale, 0),
+		WOOD_DARK,
+		Enum.Material.Wood,
+		Enum.PartType.Ball
+	)
+	bung.CanCollide = false
+	local patch = createPart(
+		parent,
+		"BarrelPatch",
+		Vector3.new(0.42 * scale, 0.72 * scale, 0.08 * scale),
+		base * CFrame.new(-0.2 * scale, height * 0.62, -radius - 0.04 * scale),
+		Color3.fromRGB(92, 66, 42),
+		Enum.Material.WoodPlanks
+	)
+	patch.CanCollide = false
+end
+
+--- Barril de residuos: metal oxidado, aros, válvula y símbolo de radiación.
+local function createRadiationBarrel(parent: Instance, position: Vector3, scale: number, yaw: number)
+	local s = scale
+	local base = CFrame.new(position) * CFrame.Angles(0, yaw, 0)
+	local height = 3.1 * s
+	local diameter = 1.9 * s
+	local radius = diameter / 2
+	local function radiationPart(
+		name: string,
+		psize: Vector3,
+		localCF: CFrame,
+		color: Color3,
+		material: Enum.Material?,
+		shape: Enum.PartType?
+	): Part
+		local part = createPart(parent, name, psize, base * localCF, color, material, shape)
+		part.CanCollide = false
+		return part
+	end
+
+	radiationPart(
+		"RadiationBarrel",
+		Vector3.new(height, diameter, diameter),
+		CFrame.new(0, height / 2, 0) * CFrame.Angles(0, 0, math.rad(90)),
+		Color3.fromRGB(118, 108, 46),
+		Enum.Material.CorrodedMetal,
+		Enum.PartType.Cylinder
+	)
+	for _, band in { 0.12, 0.88 } do
+		radiationPart(
+			"RadiationBarrelRim",
+			Vector3.new(0.14 * s, diameter + 0.1 * s, diameter + 0.1 * s),
+			CFrame.new(0, height * band, 0) * CFrame.Angles(0, 0, math.rad(90)),
+			Color3.fromRGB(84, 72, 40),
+			Enum.Material.Metal,
+			Enum.PartType.Cylinder
+		)
+	end
+	radiationPart(
+		"RadiationBarrelLid",
+		Vector3.new(0.14 * s, diameter * 0.92, diameter * 0.92),
+		CFrame.new(0, height + 0.02 * s, 0) * CFrame.Angles(0, 0, math.rad(90)),
+		Color3.fromRGB(96, 86, 44),
+		Enum.Material.CorrodedMetal,
+		Enum.PartType.Cylinder
+	)
+	for index = 1, 3 do
+		local angle = index / 3 * math.pi * 2
+		radiationPart(
+			"RadiationBarrelRidge",
+			Vector3.new(diameter * 0.72, 0.06 * s, 0.12 * s),
+			CFrame.new(0, height + 0.11 * s, 0) * CFrame.Angles(0, angle, 0),
+			Color3.fromRGB(70, 64, 38),
+			Enum.Material.Metal
+		)
+	end
+	radiationPart(
+		"RadiationBarrelCap",
+		Vector3.new(0.34 * s, 0.34 * s, 0.2 * s),
+		CFrame.new(0, height + 0.14 * s, 0),
+		IRON,
+		Enum.Material.Metal,
+		Enum.PartType.Cylinder
+	)
+
+	-- Válvula lateral: tubo horizontal y volante mirando afuera.
+	radiationPart(
+		"RadiationBarrelValve",
+		Vector3.new(0.5 * s, 0.16 * s, 0.16 * s),
+		CFrame.new(radius + 0.08 * s, height * 0.72, 0),
+		Color3.fromRGB(86, 62, 38),
+		Enum.Material.Metal,
+		Enum.PartType.Cylinder
+	)
+	radiationPart(
+		"RadiationBarrelValveWheel",
+		Vector3.new(0.09 * s, 0.5 * s, 0.5 * s),
+		CFrame.new(radius + 0.4 * s, height * 0.72, 0),
+		BRASS,
+		Enum.Material.Metal,
+		Enum.PartType.Cylinder
+	)
+
+	-- Placa amarilla con trébol de radiación.
+	local plateZ = -radius - 0.04 * s
+	local plate = radiationPart(
+		"RadiationPlate",
+		Vector3.new(1.25 * s, 1.25 * s, 0.08 * s),
+		CFrame.new(0, height * 0.55, plateZ),
+		Color3.fromRGB(218, 184, 46),
+		Enum.Material.Metal
+	)
+	plate.CanCollide = false
+	radiationPart(
+		"RadiationPlateRim",
+		Vector3.new(1.38 * s, 1.38 * s, 0.05 * s),
+		CFrame.new(0, height * 0.55, plateZ + 0.04 * s),
+		Color3.fromRGB(52, 46, 30),
+		Enum.Material.Metal
+	)
+	local trefoilZ = plateZ - 0.06 * s
+	radiationPart(
+		"RadiationCenter",
+		Vector3.new(0.3 * s, 0.3 * s, 0.05 * s),
+		CFrame.new(0, height * 0.55, trefoilZ),
+		Color3.fromRGB(28, 26, 22),
+		Enum.Material.Metal,
+		Enum.PartType.Ball
+	)
+	for index = 1, 3 do
+		local angle = (index - 1) / 3 * math.pi * 2
+		radiationPart(
+			"RadiationBlade",
+			Vector3.new(0.24 * s, 0.38 * s, 0.05 * s),
+			CFrame.new(0, height * 0.55, trefoilZ) * CFrame.Angles(0, 0, angle) * CFrame.new(0, 0.25 * s, 0),
+			Color3.fromRGB(28, 26, 22),
+			Enum.Material.Metal
+		)
+	end
+
+	-- Regueros de óxido y una abolladura.
+	for index = 1, 3 do
+		local angle = index * 2.1 + 0.4
+		radiationPart(
+			"RadiationRust",
+			Vector3.new(0.05 * s, height * (0.28 + index * 0.08), 0.32 * s),
+			CFrame.new(math.cos(angle) * (radius + 0.02 * s), height * 0.45, math.sin(angle) * (radius + 0.02 * s))
+				* CFrame.Angles(0, -angle, 0),
+			Color3.fromRGB(92, 52, 28),
+			Enum.Material.CorrodedMetal
+		)
+	end
+	radiationPart(
+		"RadiationDent",
+		Vector3.new(0.7 * s, 0.5 * s, 0.18 * s),
+		CFrame.new(0.25 * s, height * 0.28, -radius + 0.02 * s) * CFrame.Angles(0, 0, math.rad(18)),
+		Color3.fromRGB(72, 58, 32),
+		Enum.Material.CorrodedMetal
+	)
+end
+
+--- Pico viejo tirado en el suelo, con el mango de madera y la cabeza oxidada.
+local function createLoosePickaxe(parent: Instance, position: Vector3, yaw: number, scale: number)
+	local s = scale
+	local base = CFrame.new(position) * CFrame.Angles(0, yaw, 0)
+	local layout = CFrame.Angles(math.rad(3), 0, math.rad(9))
+	local handle = createPart(
+		parent,
+		"LoosePickaxeHandle",
+		Vector3.new(0.22 * s, 0.22 * s, 3.4 * s),
+		base * CFrame.new(0, 0.26 * s, 0) * layout,
+		WOOD,
+		Enum.Material.Wood
+	)
+	handle.CanCollide = false
+	createPart(
+		parent,
+		"LoosePickaxeGrip",
+		Vector3.new(0.3 * s, 0.3 * s, 0.7 * s),
+		base * CFrame.new(0, 0.26 * s, 1.25 * s) * layout,
+		Color3.fromRGB(82, 56, 36),
+		Enum.Material.Fabric
+	).CanCollide =
+		false
+	createPart(
+		parent,
+		"LoosePickaxeCollar",
+		Vector3.new(0.38 * s, 0.38 * s, 0.34 * s),
+		base * CFrame.new(0, 0.3 * s, -1.15 * s) * layout,
+		IRON,
+		Enum.Material.Metal
+	).CanCollide =
+		false
+	local headColor = if s > 1 then Color3.fromRGB(136, 114, 94) else Color3.fromRGB(158, 158, 164)
+	createPart(
+		parent,
+		"LoosePickaxeHead",
+		Vector3.new(1.9 * s, 0.3 * s, 0.34 * s),
+		base * CFrame.new(0, 0.34 * s, -1.55 * s) * layout,
+		headColor,
+		Enum.Material.CorrodedMetal
+	).CanCollide =
+		false
+	for side = -1, 1, 2 do
+		createPart(
+			parent,
+			"LoosePickaxeTip",
+			Vector3.new(0.44 * s, 0.3 * s, 0.34 * s),
+			base * CFrame.new(side * 1.0 * s, 0.34 * s, -1.55 * s) * layout * CFrame.Angles(0, 0, math.rad(-side * 26)),
+			headColor:Lerp(Color3.fromRGB(90, 62, 44), 0.35),
+			Enum.Material.CorrodedMetal
+		).CanCollide =
+			false
+	end
+end
+
+--- Pila de tablones y dos soportes, para los rincones del campamento.
+local function createPlankPile(parent: Instance, position: Vector3, scale: number, yaw: number)
+	local s = scale
+	local base = CFrame.new(position) * CFrame.Angles(0, yaw, 0)
+	for index = 1, 5 do
+		local plank = createPart(
+			parent,
+			"PlankPile",
+			Vector3.new(3.8 * s, 0.16 * s, 0.72 * s),
+			base
+				* CFrame.new((index % 2) * 0.12 * s, index * 0.18 * s, (index - 3) * 0.05 * s)
+				* CFrame.Angles(0, math.rad((index % 3) * 3 - 3), 0),
+			if index % 2 == 0 then WOOD else WOOD_LIGHT,
+			Enum.Material.WoodPlanks
+		)
+		plank.CanCollide = false
+	end
+	for side = -1, 1, 2 do
+		createPart(
+			parent,
+			"PlankPileSupport",
+			Vector3.new(0.26 * s, 0.2 * s, 2.2 * s),
+			base * CFrame.new(side * 1.25 * s, 0.1 * s, 0),
+			WOOD_DARK,
+			Enum.Material.Wood
+		).CanCollide =
+			false
+	end
+end
+
+--- Cubo de hierro con asa, junto a los barriles.
+local function createBucket(parent: Instance, position: Vector3, scale: number)
+	local s = scale
+	local body = createPart(
+		parent,
+		"Bucket",
+		Vector3.new(0.9 * s, 0.85 * s, 0.9 * s),
+		CFrame.new(position + Vector3.new(0, 0.43 * s, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+		IRON:Lerp(Color3.fromRGB(90, 52, 32), 0.25),
+		Enum.Material.CorrodedMetal,
+		Enum.PartType.Cylinder
+	)
+	body.CanCollide = false
+	local water = createPart(
+		parent,
+		"BucketWater",
+		Vector3.new(0.04 * s, 0.72 * s, 0.72 * s),
+		CFrame.new(position + Vector3.new(0, 0.72 * s, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+		Color3.fromRGB(48, 58, 62),
+		Enum.Material.Glass,
+		Enum.PartType.Cylinder
+	)
+	water.CanCollide = false
+	for side = -1, 1, 2 do
+		createPart(
+			parent,
+			"BucketHandle",
+			Vector3.new(0.07 * s, 0.65 * s, 0.07 * s),
+			CFrame.new(position + Vector3.new(side * 0.3 * s, 0.95 * s, 0)),
+			IRON,
+			Enum.Material.Metal
+		).CanCollide =
+			false
+	end
+	createPart(
+		parent,
+		"BucketHandleBar",
+		Vector3.new(0.68 * s, 0.07 * s, 0.07 * s),
+		CFrame.new(position + Vector3.new(0, 1.27 * s, 0)),
+		IRON,
+		Enum.Material.Metal
+	).CanCollide =
+		false
 end
 
 local function createSack(parent: Instance, position: Vector3, scale: number, tone: Color3)
@@ -1210,32 +2041,109 @@ local function createMineCart(parent: Instance, position: Vector3, scale: number
 		Enum.Material.WoodPlanks
 	)
 	body.CanCollide = false
+	-- Refuerzos metálicos y tablones verticales: una vagoneta de verdad.
+	for side = -1, 1, 2 do
+		createPart(
+			parent,
+			"MineCartRim",
+			Vector3.new(2.7 * scale, 0.1 * scale, 0.12 * scale),
+			CFrame.new(position + Vector3.new(0, 1.58 * scale, side * 0.86 * scale)),
+			IRON,
+			Enum.Material.Metal
+		).CanCollide =
+			false
+		createPart(
+			parent,
+			"MineCartSideRim",
+			Vector3.new(0.12 * scale, 0.1 * scale, 1.82 * scale),
+			CFrame.new(position + Vector3.new(side * 1.32 * scale, 1.58 * scale, 0)),
+			IRON,
+			Enum.Material.Metal
+		).CanCollide =
+			false
+		for index = 1, 3 do
+			createPart(
+				parent,
+				"MineCartPlank",
+				Vector3.new(0.12 * scale, 0.92 * scale, 0.46 * scale),
+				CFrame.new(position + Vector3.new(side * 1.32 * scale, 1.05 * scale, (index - 2) * 0.52 * scale)),
+				Color3.fromRGB(104 + index * 4, 70 + index * 3, 44),
+				Enum.Material.WoodPlanks
+			).CanCollide =
+				false
+		end
+		createPart(
+			parent,
+			"MineCartCornerBrace",
+			Vector3.new(0.14 * scale, 1.1 * scale, 0.14 * scale),
+			CFrame.new(position + Vector3.new(side * 1.28 * scale, 1.05 * scale, 0.82 * scale))
+				* CFrame.Angles(0, 0, math.rad(side * 8)),
+			IRON:Lerp(Color3.fromRGB(88, 50, 30), 0.28),
+			Enum.Material.CorrodedMetal
+		).CanCollide =
+			false
+	end
+	for front = -1, 1, 2 do
+		createPart(
+			parent,
+			"MineCartEndPlank",
+			Vector3.new(2.5 * scale, 1.0 * scale, 0.12 * scale),
+			CFrame.new(position + Vector3.new(0, 1.05 * scale, front * 0.86 * scale)),
+			Color3.fromRGB(86, 58, 38),
+			Enum.Material.WoodPlanks
+		).CanCollide =
+			false
+	end
+	for side = -1, 1, 2 do
+		createPart(
+			parent,
+			"MineCartAxle",
+			Vector3.new(2.3 * scale, 0.12 * scale, 0.12 * scale),
+			CFrame.new(position + Vector3.new(0, 0.34 * scale, side * 0.6 * scale)),
+			IRON,
+			Enum.Material.Metal
+		).CanCollide =
+			false
+	end
 	for side = -1, 1, 2 do
 		for front = -1, 1, 2 do
 			local wheel = createPart(
 				parent,
 				"MineCartWheel",
 				Vector3.new(0.28 * scale, 0.62 * scale, 0.62 * scale),
-				CFrame.new(position + Vector3.new(side * 0.9 * scale, 0.34 * scale, front * 0.6 * scale))
-					* CFrame.Angles(0, 0, math.rad(90)),
+				CFrame.new(position + Vector3.new(side * 0.9 * scale, 0.34 * scale, front * 0.6 * scale)),
 				IRON,
 				Enum.Material.Metal,
 				Enum.PartType.Cylinder
 			)
 			wheel.CanCollide = false
+			createPart(
+				parent,
+				"MineCartWheelHub",
+				Vector3.new(0.08 * scale, 0.24 * scale, 0.24 * scale),
+				CFrame.new(position + Vector3.new(side * (0.9 + 0.16) * scale, 0.34 * scale, front * 0.6 * scale)),
+				BRASS:Lerp(IRON, 0.4),
+				Enum.Material.Metal,
+				Enum.PartType.Cylinder
+			).CanCollide =
+				false
 		end
 	end
-	for index = 1, 3 do
+	for index = 1, 4 do
 		local chunk = createPart(
 			parent,
 			"CartOre",
-			Vector3.new(0.7, 0.7, 0.7),
-			CFrame.new(position + Vector3.new((index - 2) * 0.55, 1.8 * scale, (index % 2) * 0.5 - 0.25)),
-			oreColor,
-			Enum.Material.Neon,
+			Vector3.new(0.62 * scale, 0.55 * scale, 0.58 * scale),
+			CFrame.new(
+				position
+					+ Vector3.new((index - 2.5) * 0.45 * scale, 1.72 * scale, (index % 2) * 0.5 * scale - 0.25 * scale)
+			) * CFrame.Angles(math.rad(index * 17), math.rad(index * 41), math.rad(index * 13)),
+			if index % 2 == 0 then oreColor else oreColor:Lerp(Color3.fromRGB(72, 66, 60), 0.4),
+			if index % 2 == 0 then Enum.Material.Glass else Enum.Material.Rock,
 			Enum.PartType.Ball
 		)
 		chunk.CanCollide = false
+		chunk.Transparency = if index % 2 == 0 then 0.2 else 0
 	end
 end
 
@@ -2582,20 +3490,78 @@ local function createKiosk(parent: Instance, position: Vector3, target: Vector3,
 		keeperX = -2.1
 	end
 	local keeperZ = 2.9
-	local skin = Color3.fromRGB(198, 152, 112)
+	-- Cinco tonos de piel y ropa con variaciones para que no parezcan clones.
+	local skin = Color3.fromRGB(198, 152, 112):Lerp(Color3.fromRGB(148, 98, 70), ((#def.Label * 7) % 5) * 0.06)
 	local shirt = if def.Kind == "shortcuts" then Color3.fromRGB(84, 72, 110) else color:Lerp(WOOD, 0.52)
 	local trousers = Color3.fromRGB(72, 62, 54)
+	local apronColor = if def.Kind == "shortcuts" then Color3.fromRGB(64, 52, 86) else def.Color:Lerp(CANVAS, 0.55)
+	local hatColor = WOOD_DARK:Lerp(def.Color, 0.16)
 
 	part("KeeperTorso", Vector3.new(1.22, 1.5, 0.72), at(keeperX, 2.4, keeperZ), shirt, Enum.Material.Fabric)
+	part(
+		"KeeperVest",
+		Vector3.new(1.3, 1.18, 0.8),
+		at(keeperX, 2.42, keeperZ + 0.02),
+		shirt:Lerp(WOOD_DARK, 0.4),
+		Enum.Material.Fabric
+	)
+	part("KeeperShoulders", Vector3.new(1.5, 0.3, 0.78), at(keeperX, 3.02, keeperZ), shirt, Enum.Material.Fabric)
+	part(
+		"KeeperCollar",
+		Vector3.new(0.5, 0.16, 0.2),
+		at(keeperX, 3.13, keeperZ - 0.4),
+		CANVAS:Lerp(shirt, 0.6),
+		Enum.Material.Fabric
+	)
 	part(
 		"KeeperApron",
 		Vector3.new(1.0, 1.35, 0.12),
 		at(keeperX, 2.15, keeperZ - 0.42),
-		if def.Kind == "shortcuts" then Color3.fromRGB(64, 52, 86) else def.Color:Lerp(CANVAS, 0.55),
+		apronColor,
 		Enum.Material.Fabric
 	)
+	for side = -1, 1, 2 do
+		part(
+			"KeeperApronStrap",
+			Vector3.new(0.12, 0.58, 0.08),
+			at(keeperX + side * 0.26, 2.94, keeperZ - 0.43),
+			apronColor:Lerp(WOOD_DARK, 0.2),
+			Enum.Material.Fabric
+		)
+	end
 	part("KeeperBelt", Vector3.new(1.28, 0.17, 0.8), at(keeperX, 1.72, keeperZ), WOOD_DARK, Enum.Material.Wood)
 	part("KeeperBuckle", Vector3.new(0.22, 0.22, 0.1), at(keeperX, 1.72, keeperZ - 0.45), BRASS, Enum.Material.Metal)
+	part(
+		"KeeperBadge",
+		Vector3.new(0.19, 0.19, 0.06),
+		at(keeperX + 0.22, 2.55, keeperZ - 0.5),
+		BRASS,
+		Enum.Material.Metal,
+		Enum.PartType.Ball
+	)
+	local pouchSide = if keeperX < 0 then 1 else -1
+	part(
+		"KeeperPouch",
+		Vector3.new(0.4, 0.48, 0.3),
+		at(keeperX + pouchSide * 0.58, 1.62, keeperZ + 0.02),
+		Color3.fromRGB(98, 66, 42),
+		Enum.Material.Fabric
+	)
+	part(
+		"KeeperPouchFlap",
+		Vector3.new(0.43, 0.18, 0.32),
+		at(keeperX + pouchSide * 0.58, 1.84, keeperZ + 0.02),
+		Color3.fromRGB(76, 50, 32),
+		Enum.Material.Fabric
+	)
+	part(
+		"KeeperPouchBuckle",
+		Vector3.new(0.1, 0.1, 0.06),
+		at(keeperX + pouchSide * 0.58, 1.8, keeperZ - 0.14),
+		BRASS,
+		Enum.Material.Metal,
+		Enum.PartType.Ball
+	)
 	for side = -1, 1, 2 do
 		part(
 			"KeeperLeg",
@@ -2616,6 +3582,20 @@ local function createKiosk(parent: Instance, position: Vector3, target: Vector3,
 			Vector3.new(0.36, 1.25, 0.44),
 			at(keeperX + side * 0.82, 2.25, keeperZ - 0.18) * CFrame.Angles(math.rad(-28), 0, math.rad(side * 9)),
 			shirt,
+			Enum.Material.Fabric
+		)
+		part(
+			"KeeperSleeve",
+			Vector3.new(0.44, 0.36, 0.52),
+			at(keeperX + side * 0.82, 2.58, keeperZ - 0.28) * CFrame.Angles(math.rad(-28), 0, math.rad(side * 9)),
+			shirt:Lerp(CANVAS, 0.1),
+			Enum.Material.Fabric
+		)
+		part(
+			"KeeperCuff",
+			Vector3.new(0.42, 0.2, 0.5),
+			at(keeperX + side * 0.9, 1.96, keeperZ - 0.36) * CFrame.Angles(math.rad(-28), 0, math.rad(side * 9)),
+			shirt:Lerp(CANVAS, 0.24),
 			Enum.Material.Fabric
 		)
 		local hand = part(
@@ -2674,16 +3654,24 @@ local function createKiosk(parent: Instance, position: Vector3, target: Vector3,
 		"KeeperHatBrim",
 		Vector3.new(0.16, 1.15, 1.15),
 		at(keeperX, 4.14, keeperZ) * CFrame.Angles(0, 0, math.rad(90)),
-		WOOD_DARK,
+		hatColor:Lerp(WOOD_DARK, 0.45),
 		Enum.Material.Wood,
 		Enum.PartType.Cylinder
 	)
 	part(
 		"KeeperHatCrown",
-		Vector3.new(0.52, 0.78, 0.78),
-		at(keeperX, 4.35, keeperZ) * CFrame.Angles(0, 0, math.rad(90)),
-		WOOD_DARK,
+		Vector3.new(0.62, 0.78, 0.78),
+		at(keeperX, 4.42, keeperZ) * CFrame.Angles(0, 0, math.rad(90)),
+		hatColor,
 		Enum.Material.Wood,
+		Enum.PartType.Cylinder
+	)
+	part(
+		"KeeperHatBand",
+		Vector3.new(0.14, 0.82, 0.82),
+		at(keeperX, 4.2, keeperZ) * CFrame.Angles(0, 0, math.rad(90)),
+		CANVAS:Lerp(def.Color, 0.4),
+		Enum.Material.Fabric,
 		Enum.PartType.Cylinder
 	)
 	if def.Kind == "shortcuts" then
@@ -2805,6 +3793,291 @@ local function createServicePad(
 	prompt.Triggered:Connect(onTriggered)
 end
 
+--- Pieza visual del mineral: no colisiona ni bloquea el clic al núcleo.
+local function oreVisualPart(
+	model: Model,
+	name: string,
+	size: Vector3,
+	cframe: CFrame,
+	color: Color3,
+	material: Enum.Material,
+	shape: Enum.PartType?,
+	transparency: number?
+): Part
+	local part = createPart(model, name, size, cframe, color, material, shape)
+	part.CanCollide = false
+	part.CanQuery = false
+	part.Transparency = transparency or 0
+	part:SetAttribute("BaseTransparency", part.Transparency)
+	return part
+end
+
+local function addOreBoulder(
+	model: Model,
+	center: Vector3,
+	offset: Vector3,
+	size: Vector3,
+	color: Color3,
+	material: Enum.Material,
+	seed: number,
+	shape: Enum.PartType?
+): Part
+	return oreVisualPart(
+		model,
+		"OreRock",
+		size,
+		CFrame.new(center + offset)
+			* CFrame.Angles(
+				math.rad((seed * 13) % 31 - 15),
+				math.rad((seed * 37) % 360),
+				math.rad((seed * 7) % 25 - 12)
+			),
+		color,
+		material,
+		shape,
+		0
+	)
+end
+
+local function addOreShard(
+	model: Model,
+	base: Vector3,
+	height: number,
+	width: number,
+	color: Color3,
+	yaw: number,
+	tilt: number,
+	seed: number
+): Part
+	return oreVisualPart(
+		model,
+		"OreCrystal",
+		Vector3.new(width, height, width),
+		CFrame.new(base + Vector3.new(0, height / 2, 0))
+			* CFrame.Angles(math.rad(tilt), math.rad(yaw), math.rad((seed * 11) % 19 - 9)),
+		color,
+		Enum.Material.Glass,
+		Enum.PartType.Ball,
+		0.16
+	)
+end
+
+local function addOreCrack(
+	model: Model,
+	position: Vector3,
+	length: number,
+	yaw: number,
+	pitch: number,
+	color: Color3,
+	seed: number
+)
+	oreVisualPart(
+		model,
+		"OreCrack",
+		Vector3.new(length, 0.07, 0.13),
+		CFrame.new(position) * CFrame.Angles(math.rad(pitch), math.rad(yaw), math.rad((seed * 9) % 21 - 10)),
+		color,
+		Enum.Material.Neon,
+		nil,
+		0.04
+	)
+end
+
+--- Construye una de las cinco variantes de mineral de la zona.
+local function buildOreVariant(model: Model, zoneIndex: number, variant: number, center: Vector3, seed: number)
+	local palette = ORE_PALETTES[zoneIndex] or ORE_PALETTES[1]
+	local rockMaterial = palette.RockMaterial
+	local rockA = palette.RockColors[(seed + variant) % #palette.RockColors + 1]
+	local rockB = palette.RockColors[(seed + variant + 1) % #palette.RockColors + 1]
+	local rockC = palette.RockColors[(seed + variant + 2) % #palette.RockColors + 1]
+	local crystalA = palette.CrystalColors[(seed + variant) % #palette.CrystalColors + 1]
+	local crystalB = palette.CrystalColors[(seed + variant + 1) % #palette.CrystalColors + 1]
+	local base = center + Vector3.new(0, -0.7, 0)
+	local s = seed + variant * 7
+
+	if variant == 1 then
+		-- Veta: piedra baja y ancha con tres cristales inclinados.
+		addOreBoulder(model, base, Vector3.zero, Vector3.new(3.9, 1.7, 3.5), rockA, rockMaterial, s)
+		addOreBoulder(
+			model,
+			base,
+			Vector3.new(1.0, -0.14, 0.55),
+			Vector3.new(2.1, 1.25, 2.0),
+			rockB,
+			rockMaterial,
+			s + 2,
+			Enum.PartType.Ball
+		)
+		addOreBoulder(
+			model,
+			base,
+			Vector3.new(-1.05, -0.12, -0.42),
+			Vector3.new(1.5, 0.95, 1.6),
+			rockC,
+			rockMaterial,
+			s + 4
+		)
+		addOreShard(model, center + Vector3.new(-0.85, -0.05, 0.55), 2.5, 0.72, crystalA, 18, 14, s)
+		addOreShard(model, center + Vector3.new(0.2, 0.0, -0.55), 3.0, 0.82, crystalB, 130, -8, s + 1)
+		addOreShard(model, center + Vector3.new(1.05, -0.1, 0.25), 1.8, 0.58, crystalA, 250, 10, s + 2)
+		if palette.CrackColor then
+			addOreCrack(model, center + Vector3.new(0.1, 0.18, 1.25), 1.7, 35, 4, palette.CrackColor, s)
+			addOreCrack(model, center + Vector3.new(-0.8, 0.12, -1.1), 1.2, 120, -5, palette.CrackColor, s + 3)
+		end
+	elseif variant == 2 then
+		-- Geoda: dos mitades abiertas con un racimo de cristales en el centro.
+		addOreBoulder(
+			model,
+			base,
+			Vector3.new(-0.78, -0.02, -0.05),
+			Vector3.new(2.7, 1.9, 2.5),
+			rockA,
+			rockMaterial,
+			s,
+			nil
+		)
+		addOreBoulder(
+			model,
+			base,
+			Vector3.new(0.92, -0.08, 0.18),
+			Vector3.new(2.4, 1.8, 2.35),
+			rockB,
+			rockMaterial,
+			s + 3,
+			nil
+		)
+		addOreBoulder(
+			model,
+			base,
+			Vector3.new(0.1, -0.3, -0.7),
+			Vector3.new(1.7, 1.0, 1.5),
+			rockC,
+			rockMaterial,
+			s + 5,
+			Enum.PartType.Ball
+		)
+		for index = 1, 4 do
+			local angle = index / 4 * math.pi * 2 + 0.4
+			addOreShard(
+				model,
+				center + Vector3.new(math.cos(angle) * 0.45, -0.12, math.sin(angle) * 0.45),
+				1.7 + index * 0.35,
+				0.52 + (index % 2) * 0.16,
+				if index % 2 == 0 then crystalA else crystalB,
+				index * 47,
+				(index % 2 * 2 - 1) * 13,
+				s + index
+			)
+		end
+		if palette.CrackColor then
+			addOreCrack(model, center + Vector3.new(0.0, 0.1, 1.05), 1.5, 12, 3, palette.CrackColor, s + 1)
+		end
+	elseif variant == 3 then
+		-- Torre: peñasco vertical con una veta cruzándolo.
+		addOreBoulder(model, base, Vector3.new(0.0, 0.12, 0.0), Vector3.new(2.2, 2.5, 2.3), rockA, rockMaterial, s, nil)
+		addOreBoulder(
+			model,
+			base,
+			Vector3.new(-1.05, -0.2, 0.25),
+			Vector3.new(1.6, 1.0, 1.55),
+			rockB,
+			rockMaterial,
+			s + 3,
+			Enum.PartType.Ball
+		)
+		addOreBoulder(
+			model,
+			base,
+			Vector3.new(1.0, -0.25, -0.35),
+			Vector3.new(1.35, 0.85, 1.3),
+			rockC,
+			rockMaterial,
+			s + 5
+		)
+		addOreShard(model, center + Vector3.new(-0.72, -0.05, 0.38), 2.4, 0.66, crystalA, 30, 22, s)
+		addOreShard(model, center + Vector3.new(0.62, -0.25, -0.32), 1.7, 0.52, crystalB, 150, -18, s + 2)
+		addOreShard(model, center + Vector3.new(0.15, 0.35, 0.42), 1.45, 0.48, crystalA, 260, 12, s + 4)
+		if palette.CrackColor then
+			addOreCrack(model, center + Vector3.new(0.0, 0.45, 1.0), 1.3, 75, 9, palette.CrackColor, s)
+			addOreCrack(model, center + Vector3.new(-0.7, 0.1, 0.6), 1.0, 20, -4, palette.CrackColor, s + 2)
+		end
+	elseif variant == 4 then
+		-- Derrumbe: tres piedras desordenadas y un par de cristales asomando.
+		addOreBoulder(
+			model,
+			base,
+			Vector3.new(-0.72, -0.15, -0.3),
+			Vector3.new(2.7, 1.5, 2.4),
+			rockA,
+			rockMaterial,
+			s,
+			Enum.PartType.Ball
+		)
+		addOreBoulder(
+			model,
+			base,
+			Vector3.new(0.9, -0.22, 0.38),
+			Vector3.new(2.15, 1.3, 1.9),
+			rockB,
+			rockMaterial,
+			s + 3
+		)
+		addOreBoulder(
+			model,
+			base,
+			Vector3.new(0.15, 0.28, -0.55),
+			Vector3.new(1.6, 0.95, 1.5),
+			rockC,
+			rockMaterial,
+			s + 5,
+			Enum.PartType.Ball
+		)
+		addOreShard(model, center + Vector3.new(0.75, -0.28, 0.1), 2.2, 0.66, crystalA, 95, 24, s)
+		addOreShard(model, center + Vector3.new(-0.3, -0.15, 0.45), 1.55, 0.5, crystalB, 210, -16, s + 2)
+		if palette.CrackColor then
+			addOreCrack(model, center + Vector3.new(0.4, 0.09, 0.9), 1.25, 50, 2, palette.CrackColor, s + 1)
+		end
+	else
+		-- Cristalada: base de roca pequeña y un gran cristal central.
+		addOreBoulder(
+			model,
+			base,
+			Vector3.new(0, -0.28, 0),
+			Vector3.new(3.4, 1.15, 3.15),
+			rockA,
+			rockMaterial,
+			s,
+			Enum.PartType.Ball
+		)
+		addOreBoulder(
+			model,
+			base,
+			Vector3.new(-0.95, -0.3, 0.55),
+			Vector3.new(1.5, 0.8, 1.4),
+			rockB,
+			rockMaterial,
+			s + 3
+		)
+		addOreShard(model, center + Vector3.new(0.0, -0.22, 0.0), 3.1, 0.95, crystalA, 20, 3, s)
+		for index = 1, 4 do
+			local angle = index / 4 * math.pi * 2 + 0.6
+			addOreShard(
+				model,
+				center + Vector3.new(math.cos(angle) * 0.75, -0.3, math.sin(angle) * 0.75),
+				1.35 + (index % 2) * 0.45,
+				0.48 + (index % 2) * 0.12,
+				if index % 2 == 0 then crystalB else crystalA,
+				index * 61,
+				(index % 2 * 2 - 1) * 17,
+				s + index
+			)
+		end
+		if palette.CrackColor then
+			addOreCrack(model, center + Vector3.new(0.3, 0.0, 1.0), 1.4, 15, 5, palette.CrackColor, s)
+		end
+	end
+end
+
 type OreState = {
 	model: Model,
 	core: Part,
@@ -2817,6 +4090,8 @@ type OreState = {
 	fill: Frame,
 	label: TextLabel,
 	billboard: BillboardGui,
+	seed: number,
+	variant: number,
 }
 
 local ores: { [number]: OreState } = {}
@@ -2828,7 +4103,7 @@ local function createOreBar(core: Part, health: number): (BillboardGui, Frame, T
 	local billboard = Instance.new("BillboardGui")
 	billboard.Name = "HealthBar"
 	billboard.Size = UDim2.fromOffset(96, 40)
-	billboard.StudsOffsetWorldSpace = Vector3.new(0, 2.9, 0)
+	billboard.StudsOffsetWorldSpace = Vector3.new(0, 4.1, 0)
 	-- Sin AlwaysOnTop: las barras no deben verse a través de los muros.
 	billboard.AlwaysOnTop = false
 	billboard.MaxDistance = 60
@@ -2883,7 +4158,10 @@ end
 local function setOreHidden(state: OreState, hidden: boolean)
 	for _, child in state.model:GetChildren() do
 		if child:IsA("BasePart") then
-			child.Transparency = if hidden then 1 else if child.Name == "Core" then 0 else 0.15
+			local baseTransparency = child:GetAttribute("BaseTransparency")
+			child.Transparency = if hidden
+				then 1
+				else if type(baseTransparency) == "number" then baseTransparency else 0
 		end
 	end
 	state.billboard.Enabled = not hidden
@@ -2992,6 +4270,8 @@ local function chooseOrePosition(zoneIndex: number, origin: Vector3?, ignoreMode
 	return if origin then Vector3.new(origin.X, 0, origin.Z) else Vector3.new(ORE_X_LIMIT - 10, 0, centerZ)
 end
 
+local applyOreVariant: (Model, OreState, number) -> ()
+
 local function breakOre(state: OreState, player: Player)
 	local pickaxe = EconomyService.pickaxeFor(player)
 	if not pickaxe then
@@ -3044,11 +4324,30 @@ local function breakOre(state: OreState, player: Player)
 		local spot = chooseOrePosition(state.zoneIndex, Vector3.new(oldPosition.X, 0, oldPosition.Z), state.model)
 		state.model:PivotTo(CFrame.new(spot.X, 2.2, spot.Z))
 
+		-- Cada reaparición cambia de silueta para que la zona no parezca clonada.
+		local nextVariant = oreRandom:NextInteger(1, 5)
+		if nextVariant == state.variant then
+			nextVariant = nextVariant % 5 + 1
+		end
+		applyOreVariant(state.model, state, nextVariant)
+
 		state.health = state.maxHealth
 		state.active = true
 		updateOreBar(state)
 		setOreHidden(state, false)
 	end)
+end
+
+applyOreVariant = function(model: Model, state: OreState, variant: number)
+	for _, child in model:GetChildren() do
+		if child:IsA("BasePart") and child ~= state.core then
+			child:Destroy()
+		end
+	end
+	state.variant = variant
+	buildOreVariant(model, state.zoneIndex, variant, state.core.Position, state.seed)
+	local palette = ORE_PALETTES[state.zoneIndex] or ORE_PALETTES[1]
+	state.color = palette.CrystalColors[(state.seed + variant) % #palette.CrystalColors + 1]
 end
 
 local function createOre(parent: Instance, zoneIndex: number, oreIndex: number, position: Vector3)
@@ -3057,31 +4356,29 @@ local function createOre(parent: Instance, zoneIndex: number, oreIndex: number, 
 		return
 	end
 
-	local theme = THEMES[zoneIndex] or THEMES[1]
-	local color = theme.Accent
+	local palette = ORE_PALETTES[zoneIndex] or ORE_PALETTES[1]
+	local color = palette.CrystalColors[(oreIndex % #palette.CrystalColors) + 1]
 
 	local model = Instance.new("Model")
 	model.Name = `Ore{zoneIndex}_{oreIndex}`
 	model.Parent = parent
 
+	-- Núcleo invisible y grande: recibe los clics; las rocas y cristales son solo decorado.
 	local corePosition = Vector3.new(position.X, 2.2, position.Z)
-	local core = createPart(model, "Core", Vector3.new(3, 3, 3), CFrame.new(corePosition), color, theme.OreMaterial)
+	local core = createPart(
+		model,
+		"Core",
+		Vector3.new(4.6, 4.6, 4.6),
+		CFrame.new(corePosition),
+		color,
+		Enum.Material.SmoothPlastic
+	)
 	core.CanCollide = false
+	core.CanQuery = true
+	core.Transparency = 1
+	core:SetAttribute("BaseTransparency", 1)
 	model.PrimaryPart = core
-
-	for index = 1, 3 do
-		local offset = Vector3.new(math.cos(index * 2.1) * 1.7, 0.55 + index * 0.35, math.sin(index * 2.1) * 1.7)
-		local shard = createPart(
-			model,
-			`Shard{index}`,
-			Vector3.new(1, 2.6, 1),
-			CFrame.new(corePosition + offset) * CFrame.Angles(math.rad(20 * index), math.rad(35 * index), math.rad(15)),
-			color,
-			Enum.Material.Neon
-		)
-		shard.CanCollide = false
-		shard.Transparency = 0.15
-	end
+	model.WorldPivot = CFrame.new(corePosition)
 
 	local billboard, fill, label = createOreBar(core, zone.Health)
 	local state: OreState = {
@@ -3096,23 +4393,23 @@ local function createOre(parent: Instance, zoneIndex: number, oreIndex: number, 
 		fill = fill,
 		label = label,
 		billboard = billboard,
+		seed = oreIndex,
+		variant = 0,
 	}
 	ores[zoneIndex * 1000 + oreIndex] = state
+
+	-- La primera silueta se reparte entre las cinco variantes de la zona.
+	applyOreVariant(model, state, ((oreIndex - 1) % 5) + 1)
 	updateOreBar(state)
 
-	-- Un ClickDetector por pieza: se puede golpear el núcleo o cualquier cristal.
-	for _, child in model:GetChildren() do
-		if child:IsA("BasePart") then
-			local detector = Instance.new("ClickDetector")
-			detector.Name = "MineClick"
-			detector.MaxActivationDistance = Config.Mining.MaxDistance
-			detector.Parent = child
-			detector.MouseClick:Connect(function(player: Player)
-				breakOre(state, player)
-			end)
-			table.insert(state.detectors, detector)
-		end
-	end
+	local detector = Instance.new("ClickDetector")
+	detector.Name = "MineClick"
+	detector.MaxActivationDistance = Config.Mining.MaxDistance
+	detector.Parent = core
+	detector.MouseClick:Connect(function(player: Player)
+		breakOre(state, player)
+	end)
+	table.insert(state.detectors, detector)
 end
 
 local function createGate(parent: Instance, zoneIndex: number)
@@ -4429,8 +5726,9 @@ local function buildShopPlatform(parent: Instance, centerZ: number)
 		},
 	}
 
-	-- Diez puestos en círculo, con un hueco amplio para la compuerta sur.
-	local shopAngles: { number } = { -75, -38.3, -1.7, 35, 71.7, 108.3, 145, 181.7, 218.3, 255 }
+	-- Diez puestos en círculo, con un hueco de 80° centrado en la compuerta sur.
+	-- Así ninguno tapa el túnel que baja a la Cantera.
+	local shopAngles: { number } = { -50, -18.9, 12.2, 43.3, 74.4, 105.6, 136.7, 167.8, 198.9, 230 }
 	for index, def in kiosks do
 		local angle = math.rad(shopAngles[index])
 		local radial = Vector3.new(math.cos(angle), 0, math.sin(angle))
@@ -4455,22 +5753,32 @@ local function buildShopPlatform(parent: Instance, centerZ: number)
 
 		createKiosk(parent, Vector3.new(shopX, FLOOR_TOP, shopZ), Vector3.new(0, FLOOR_TOP, centerZ), def)
 
-		-- Suministros detrás de cada puesto, contra la roca.
-		-- El puesto pegado a la compuerta mira sus cajas al otro lado para no tapar el túnel.
-		local propAngle = angle + math.rad(if index == 10 then -18.3 else 18.3)
+		-- Suministros detrás de cada puesto, contra la roca: cada rincón tiene su almacén.
+		local propAngle = angle + math.rad(if index % 2 == 0 then 18.3 else -18.3)
 		local propRadial = Vector3.new(math.cos(propAngle), 0, math.sin(propAngle))
-		local propX = propRadial.X * 50
-		local propZ = centerZ + propRadial.Z * 50
-		if index % 3 == 0 then
-			createBarrel(parent, Vector3.new(propX, FLOOR_TOP, propZ), 1.0, WOOD)
-			createBarrel(parent, Vector3.new(propX + 1.4, FLOOR_TOP, propZ + 1.2), 0.82, WOOD_DARK)
-		elseif index % 3 == 1 then
-			createCrate(parent, Vector3.new(propX, FLOOR_TOP, propZ), 1.9, WOOD_LIGHT)
-			createSack(parent, Vector3.new(propX + 1.7, FLOOR_TOP, propZ + 1.2), 0.9, Color3.fromRGB(184, 158, 116))
+		local propPosition = Vector3.new(propRadial.X * 50, FLOOR_TOP, centerZ + propRadial.Z * 50)
+		local propYaw = angle + math.rad(index * 37)
+		if index % 5 == 1 then
+			createBarrel(parent, propPosition, 1.18, WOOD)
+			createBarrel(parent, propPosition + Vector3.new(2.2, 0, 1.4), 0.92, WOOD_DARK)
+			createMetalCrate(parent, propPosition + Vector3.new(4.3, 0, -0.2), 1.45, Color3.fromRGB(96, 82, 64))
+		elseif index % 5 == 2 then
+			createCrate(parent, propPosition, 2.0, WOOD_LIGHT)
+			createCrate(parent, propPosition + Vector3.new(2.0, 0, 0.8), 1.45, WOOD)
+			createSack(parent, propPosition + Vector3.new(-1.5, 0, 1.1), 0.9, Color3.fromRGB(184, 158, 116))
+		elseif index % 5 == 3 then
+			createRadiationBarrel(parent, propPosition, 1.18, propYaw)
+			createMetalCrate(parent, propPosition + Vector3.new(2.3, 0, 0.9), 1.35, Color3.fromRGB(84, 76, 66))
+			createBucket(parent, propPosition + Vector3.new(-1.8, 0, 1.1), 1.0)
+		elseif index % 5 == 4 then
+			createPlankPile(parent, propPosition, 1.0, propYaw)
+			createLoosePickaxe(parent, propPosition + Vector3.new(1.8, 0, 1.5), propYaw + math.rad(35), 1.05)
+			createCrate(parent, propPosition + Vector3.new(-2.4, 0, 0.7), 1.55, WOOD)
 		else
-			createCrate(parent, Vector3.new(propX, FLOOR_TOP, propZ), 1.6, WOOD)
-			createSack(parent, Vector3.new(propX - 1.5, FLOOR_TOP, propZ + 1.1), 0.8, Color3.fromRGB(170, 146, 104))
-			createBarrel(parent, Vector3.new(propX + 1.9, FLOOR_TOP, propZ - 0.8), 0.78, WOOD_DARK)
+			createBarrel(parent, propPosition, 1.1, WOOD_DARK)
+			createSack(parent, propPosition + Vector3.new(1.8, 0, 1.0), 0.9, Color3.fromRGB(170, 146, 104))
+			createBucket(parent, propPosition + Vector3.new(-1.7, 0, -0.9), 0.9)
+			createLoosePickaxe(parent, propPosition + Vector3.new(0.9, 0, -1.8), propYaw - math.rad(28), 0.95)
 		end
 	end
 

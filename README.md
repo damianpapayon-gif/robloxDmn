@@ -32,11 +32,11 @@ Plugin de Studio: `%LOCALAPPDATA%\Roblox\Plugins\Rojo.rbxm`.
 3. En VS Code, ejecuta la tarea **Rojo: Serve (sync con Studio)** (`Ctrl+Shift+B` o
    *Terminal → Run Task*).
 4. En Studio: pestaña **Plugins** → **Rojo** → **Connect** (`localhost:34872`).
-5. Pulsa **Play** en Studio. Verás en la consola `[Server][Info] Iniciando Robloxdamian v0.19.1`.
+5. Pulsa **Play** en Studio. Verás en la consola `[Server][Info] Iniciando Robloxdamian v0.19.2`.
 
 A partir de ahí, cada archivo que guardes en `src/` se aplica al instante en Studio.
 
-## Prototipo jugable (v0.19.1)
+## Prototipo jugable (v0.19.2)
 
 Loop: **picar mineral → vender → comprar picos y mejoras → equipar mascotas → abrir
 huevos y fusionar → desbloquear las 6 zonas → renacer al final del mapa**.
@@ -58,8 +58,13 @@ huevos y fusionar → desbloquear las 6 zonas → renacer al final del mapa**.
   tarros; la de picos, tres picos, piedras, yunque y timbre; la de mascotas, caseta, cama y
   juguetes; **FUSIÓN** es una máquina de hierro con cámara de cristal, caldera y engranajes;
   logros tiene vitrina de trofeos; diarias y semanales usan tablones de corcho; racha, un
-  hogar con llama; evento, una piñata; y atajos, un portal entre pilares. Sin carteles
-  flotantes, pósters, grafitis ni pads verdes en la cueva.
+  hogar con llama; evento, una piñata; y atajos, un portal entre pilares. Los puestos dejan
+  libre el arco sur de la bóveda para que el túnel a la Cantera nunca quede tapado. Entre
+  los tenderetes hay barriles de madera con duelas y aros, barriles de residuos con válvula
+  y trébol de radiación, cajas de madera con esquinas metálicas, cajas de metal remachadas,
+  picos y tablones tirados, cubos y sacos: todo desgastado y coherente con una mina, sin
+  bolitas de neón ni plástico de colores. Sin carteles flotantes, pósters, grafitis ni pads
+  verdes en la cueva.
 - **Monumento de rebirth al final del mapa**: está en la zona 6 (Estelar), al fondo del
   camino. Exige tener **todas las zonas desbloqueadas** y el cash de rebirth. Reinicia
   cash y mochila a cambio de +0.5x de venta permanente; zonas, mascotas y picos se
@@ -124,8 +129,14 @@ de atajos sirve para volver rápido a zonas que ya desbloqueaste.
 
 Cada zona tiene suelo propio, paredes de cañón, techo, bordes metálicos, carteles, farolas,
 decoración temática, partículas y luces. La iluminación global (atmósfera, bloom y corrección de
-color) también se configura desde código. Los minerales son racimos de cristal que se
-recolocan en un punto válido cercano al reaparecer, con un fundido.
+color) también se configura desde código. Las piedras y los minerales ya no son cubos de
+neón: cada zona usa su propia roca y sus cristales de cristal, y hay **cinco siluetas
+irregulares por zona** (veta, geoda, torre, derrumbe y cristalada) que rotan al reaparecer,
+así que una misma zona nunca parece clonada. En el Volcán son bloques de basalto negro con
+grietas naranjas y esquirlas rojas y naranjas; en Cristal, hielo translúcido; en Abismo y
+Estelar, cristales violetas y azules. Los minerales conservan la vida, el clic y la barra de
+progreso, pero ahora la roca base es irregular y los cristales son piezas alargadas de
+vidrio con brillo suave, recolocadas en un punto válido cercano al reaparecer.
 
 ### Tienda de mejoras
 
